@@ -10,7 +10,9 @@ from pydantic.alias_generators import to_camel
 
 from app.entities import MAX_ID, Booking, BookingResult, PaymentOutcome
 
-SEAT_RE = re.compile(r"[A-Z][0-9]{1,2}")
+SEAT_ROWS = "ABCDEF"
+SEAT_MAX_COL = 10
+SEAT_RE = re.compile(rf"^[{SEAT_ROWS}](10|[1-9])$")
 MAX_SEATS = 10
 MAX_USERNAME_LENGTH = 50
 DEFAULT_PAYMENT_METHOD = "MOMO"
@@ -50,7 +52,7 @@ def _seats(raw: dict) -> list[str]:
     for item in value:
         seat = item.strip().upper() if isinstance(item, str) else ""
         if not SEAT_RE.fullmatch(seat):
-            raise ValueError("Mã ghế không hợp lệ (ví dụ A1, B12)")
+            raise ValueError("Mã ghế không hợp lệ (chỉ nhận A1–F10, không có số 0 ở đầu)")
         seats.append(seat)
     if not 1 <= len(seats) <= MAX_SEATS:
         raise ValueError("Mỗi đơn đặt từ 1 đến 10 ghế")

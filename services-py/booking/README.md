@@ -15,10 +15,12 @@ Bảng đầy đủ (request/response/mã HTTP/lỗi) ở [API_CONTRACT.md](../A
 
 - Trạng thái đơn chỉ gồm `PENDING | PAID | CANCELLED`; ghế được coi là giữ khi `PENDING` hoặc `PAID`; `CANCELLED` nhả ghế. `seats` lưu `"A1,A2"`, API trả mảng.
 - Giá **luôn lấy từ Showtime** (`price × số ghế`); không tin giá client. Suất không thuộc phim → 400; suất đã bắt đầu → 400 `SHOWTIME_CLOSED`.
-- Ghế hợp lệ `^[A-Z]\d{1,2}$`, 1–10 ghế, không trùng; ghế đã giữ → 409 `SEAT_TAKEN` (chống đặt trùng bằng khóa — D-10).
-- `payNow:false` → chỉ giữ ghế, trả `PENDING` + `expiresAt` (= `createdAt` + `HOLD_MINUTES`), chưa gọi Payment; quá hạn tự `CANCELLED`.
-- `POST /{id}/pay`: kiểm tra chủ đơn (403 `FORBIDDEN`); thất bại/Payment sập → đơn **vẫn PENDING**; đã trả → 409 `ALREADY_PAID`; đã hủy/hết hạn → 409 `BOOKING_CANCELLED`.
-- `POST /{id}/cancel`: `PAID` → 409 `PAID_NOT_CANCELLABLE`.
+- Ghế hợp lệ `^[A-F](10|[1-9])$` (chỉ nhận A1–F10, không có số 0 ở đầu; tự chuẩn hóa chữ hoa), 1–10 ghế, không trùng; ghế đã giữ → 409 `SEAT_TAKEN` (chống đặt trùng bằng khóa — D-10).
+- `payNow:false` → chỉ giữ ghế, trả `PENDING` + `expiresAt` (= `createdAt` + `HOLD_MINUTES`), chưa gọi Payment; quá hạn tự đối soát 3 trạng thái với Payment trước khi hủy (`COVERED` → `PAID`, `UNPAID` → `CANCELLED`, `UNKNOWN` → hoãn sang lần quét sau).
+- `POST /{id}/pay`: kiểm tra chủ đơn (403 `FORBIDDEN`, không phân biệt hoa/thường); khóa `pay_lock_until` chống `PUT`/`cancel`/`DELETE`/hết hạn song song (409 `PAYMENT_IN_PROGRESS`), đối soát 3 trạng thái trước khi gọi Payment (`COVERED` → chốt `PAID` ngay cả khi bật OTP); kiểm tra giờ chiếu chưa bắt đầu (400 `SHOWTIME_CLOSED`); so khớp số tiền (lệch → 409 `PAYMENT_AMOUNT_MISMATCH`); thất bại/Payment sập → đơn **vẫn PENDING**; đã trả → 409 `ALREADY_PAID`; đã hủy/hết hạn → 409 `BOOKING_CANCELLED`.
+- `POST /{id}/cancel`: đối soát Payment trước khi hủy (`COVERED` → 409 `PAID_NOT_CANCELLABLE`, Payment sập → 503 `PAYMENT_SERVICE_UNAVAILABLE`).
+- `DELETE /{id}`: đơn `PAID` chỉ cho phép `ADMIN` khi `JWT_REQUIRED=true` (khách hoặc khi tắt JWT → 409 `PAID_NOT_DELETABLE`).
+- Giới hạn đã biết: chưa tự hoàn tiền với `PAYMENT_AMOUNT_MISMATCH`/`ORPHAN_PAYMENT` (cần xử lý thủ công hoặc chạy `tools/find_payment_mismatch.py`), và bảng `FRIENDLY` ở `client/js/app.js` chưa có 4 mã lỗi mới (`PAYMENT_IN_PROGRESS`, `PAYMENT_AMOUNT_MISMATCH`, `PAID_NOT_DELETABLE`, `SHOWTIME_CLOSED`).
 - Timeout: upstream 5s (`UPSTREAM_TIMEOUT_SECONDS`), Notification 3s, hỏi lại Payment 2s. Payment sập → hỏi lại `GET /api/payment?bookingId=` rồi mới hủy. Notification lỗi **không** làm hỏng đơn `PAID` (`notification: FAILED`).
 - `PUT /{id}`: chỉ đổi ghế của đơn `PENDING` (giá = đơn giá cũ × số ghế mới, hạn giữ không đổi). `DELETE /{id}?username=`: xóa hẳn đơn ở mọi trạng thái. Đặt/trả/hủy vẫn đi qua `POST`.
 - `GET /health` phải **ping DB**.

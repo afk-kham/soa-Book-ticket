@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS bookings (
     cinema      TEXT,
     room        TEXT,
     show_time   TEXT,
+    pay_lock_until TEXT,
     CONSTRAINT chk_bookings_status CHECK (status IN ('PENDING', 'PAID', 'CANCELLED')),
     CONSTRAINT chk_bookings_total CHECK (total_price >= 0)
 );

@@ -14,7 +14,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api.deps import upstream
+from app.api.deps import get_upstream, upstream
 from app.api.router import api_router
 from app.controllers import handle_booking_error
 from app.core import config
@@ -33,11 +33,12 @@ SWEEP_INTERVAL_SECONDS = 30
 
 async def _sweep_expired_holds() -> None:
     """Định kỳ hủy đơn PENDING quá hạn (ngoài ra các yêu cầu đọc/đặt cũng tự quét trước)."""
-    service = BookingService(BookingRepository(), upstream)
     while True:
         await asyncio.sleep(SWEEP_INTERVAL_SECONDS)
         try:
-            service.expire_holds()
+            active_upstream = app.dependency_overrides.get(get_upstream, lambda: upstream)()
+            service = BookingService(BookingRepository(), active_upstream)
+            await service.expire_holds()
         except Exception as exc:  # noqa: BLE001 - vòng quét không được chết vì một lần lỗi
             logger.error("Quét đơn quá hạn lỗi: %s", type(exc).__name__)
 

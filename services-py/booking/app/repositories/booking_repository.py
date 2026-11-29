@@ -8,7 +8,7 @@ from app.entities import CANCELLED, PENDING, Booking
 
 _COLUMNS = (
     "id, movie_id, showtime_id, username, seats, total_price, status, created_at, "
-    "movie_title, movie_genre, unit_price, cinema, room, show_time"
+    "movie_title, movie_genre, unit_price, cinema, room, show_time, pay_lock_until"
 )
 
 
@@ -32,6 +32,7 @@ def _to_entity(row: sqlite3.Row) -> Booking:
         cinema=row["cinema"],
         room=row["room"],
         show_time=row["show_time"],
+        pay_lock_until=row["pay_lock_until"],
     )
 
 
@@ -174,3 +175,63 @@ class BookingRepository:
                 (CANCELLED, PENDING, cutoff),
             )
             return cursor.rowcount
+
+    def acquire_pay_lock(self, booking_id: int, now_str: str, lock_until: str) -> bool:
+        """Đặt khóa thanh toán nguyên tử trên đơn PENDING chưa bị khóa hoặc đã hết hạn khóa."""
+        with self._connection() as conn:
+            cursor = conn.execute(
+                """
+                UPDATE bookings
+                SET pay_lock_until = ?
+                WHERE id = ? AND status = ?
+                  AND (pay_lock_until IS NULL OR pay_lock_until < ?)
+                """,
+                (lock_until, booking_id, PENDING, now_str),
+            )
+            return cursor.rowcount > 0
+
+    def release_pay_lock(self, booking_id: int) -> None:
+        with self._connection() as conn:
+            conn.execute("UPDATE bookings SET pay_lock_until = NULL WHERE id = ?", (booking_id,))
+
+    def try_settle_paid(self, booking_id: int, total_price: int, seats_csv: str) -> bool:
+        """Chốt PAID có điều kiện: chỉ thành công khi đơn vẫn PENDING và khớp số tiền + ghế đã chụp."""
+        with self._connection() as conn:
+            cursor = conn.execute(
+                """
+                UPDATE bookings
+                SET status = 'PAID', pay_lock_until = NULL
+                WHERE id = ? AND status = ? AND total_price = ? AND seats = ?
+                """,
+                (booking_id, PENDING, total_price, seats_csv),
+            )
+            return cursor.rowcount > 0
+
+    def find_expired_pending(self, cutoff: str, now_str: str, limit: int = 20) -> list[Booking]:
+        """Lấy tối đa ``limit`` đơn PENDING quá hạn và không đang bị khóa thanh toán."""
+        with self._connection() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT {_COLUMNS} FROM bookings
+                WHERE status = ? AND created_at < ?
+                  AND (pay_lock_until IS NULL OR pay_lock_until < ?)
+                ORDER BY id
+                LIMIT ?
+                """,
+                (PENDING, cutoff, now_str, limit),
+            ).fetchall()
+        return [_to_entity(row) for row in rows]
+
+    def try_cancel_pending(self, booking_id: int, now_str: str) -> bool:
+        """Hủy đơn PENDING chỉ khi không đang bị khóa thanh toán."""
+        with self._connection() as conn:
+            cursor = conn.execute(
+                """
+                UPDATE bookings
+                SET status = ?, pay_lock_until = NULL
+                WHERE id = ? AND status = ?
+                  AND (pay_lock_until IS NULL OR pay_lock_until < ?)
+                """,
+                (CANCELLED, booking_id, PENDING, now_str),
+            )
+            return cursor.rowcount > 0

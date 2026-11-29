@@ -21,6 +21,7 @@ _BOOKING_MIGRATION_COLUMNS = (
     ("cinema", "TEXT"),
     ("room", "TEXT"),
     ("show_time", "TEXT"),
+    ("pay_lock_until", "TEXT"),
 )
 
 

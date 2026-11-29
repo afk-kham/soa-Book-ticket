@@ -48,7 +48,7 @@ async def list_bookings(
     showtime_id: str | None = Query(default=None, alias="showtimeId"),
     controller: BookingController = Depends(get_booking_controller),
 ):
-    return controller.list_bookings(request, username, status, showtime_id)
+    return await controller.list_bookings(request, username, status, showtime_id)
 
 
 @api_router.get("/api/booking/seats", tags=["booking"], summary="Ghế đang giữ của một suất")
@@ -56,7 +56,7 @@ async def taken_seats(
     showtime_id: str | None = Query(default=None, alias="showtimeId"),
     controller: BookingController = Depends(get_booking_controller),
 ):
-    return controller.seats(showtime_id)
+    return await controller.seats(showtime_id)
 
 
 @api_router.get("/api/booking/availability", tags=["booking"], summary="Số ghế đã giữ của nhiều suất")
@@ -64,14 +64,14 @@ async def availability(
     showtime_ids: str | None = Query(default=None, alias="showtimeIds", description="Ví dụ 1,2,3 (tối đa 500)"),
     controller: BookingController = Depends(get_booking_controller),
 ):
-    return controller.availability(showtime_ids)
+    return await controller.availability(showtime_ids)
 
 
 @api_router.get("/api/booking/{booking_id:int}", tags=["booking"], summary="Chi tiết đơn")
 async def get_booking(
     request: Request, booking_id: int, controller: BookingController = Depends(get_booking_controller)
 ):
-    return controller.get(request, booking_id)
+    return await controller.get(request, booking_id)
 
 
 @api_router.put(
@@ -93,7 +93,7 @@ async def delete_booking(
     username: str | None = Query(default=None, description="Bỏ qua khi bật JWT_REQUIRED: lấy từ token"),
     controller: BookingController = Depends(get_booking_controller),
 ):
-    return controller.delete(request, booking_id, username)
+    return await controller.delete(request, booking_id, username)
 
 
 @api_router.post(
