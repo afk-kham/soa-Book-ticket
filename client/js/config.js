@@ -19,25 +19,36 @@
   // Ảnh poster: trường "poster" của phim là URL, hoặc tên file trong thư mục này (thiếu .jpg/.png thì thử bản .svg cùng tên).
   window.POSTER_DIR = "img/posters/";
   window.PAYMENT_METHODS = [
-    { value: "BANK_TRANSFER", label: "Chuyển khoản ngân hàng", hint: "Quét mã VietQR bằng app ngân hàng bất kỳ", logo: "VietQR" },
-    { value: "MOMO", label: "Ví MoMo", hint: "Quét mã bằng ứng dụng MoMo", logo: "MoMo" },
-    { value: "VNPAY", label: "VNPAY-QR", hint: "Quét mã bằng app ngân hàng hoặc ví VNPAY", logo: "VNPAY" }
+    { value: "BANK_TRANSFER", label: "Thanh toán qua QR", hint: "Quét một mã QR duy nhất bằng ứng dụng ngân hàng (VietQR) hoặc ví MoMo, VNPAY-QR", logo: "QR" }
   ];
   // Tài khoản nhận chuyển khoản (mã VietQR sinh từ đây). ĐÂY LÀ TÀI KHOẢN MẪU — thay bằng tài khoản thật của rạp khi triển khai.
   // bin: mã ngân hàng theo NAPAS (970436 = Vietcombank, 970422 = MB, 970407 = Techcombank, 970415 = VietinBank...).
   window.BANK_ACCOUNT = { bin: "970436", bank: "Vietcombank", account: "0000000000", holder: "CONG TY SOA CINEMA" };
   // true: môi trường thử nghiệm — chưa nối cổng thanh toán thật, người dùng bấm "Tôi đã thanh toán" để mô phỏng xác nhận.
   window.PAYMENT_SANDBOX = true;
-  // URL gốc dùng để tạo mã QR mở trang thanh toán mô phỏng trên điện thoại (cấu hình sẵn ngrok cho môi trường local)
+  // URL công khai dùng để tạo mã QR mở trang xác nhận thanh toán trên điện thoại
   var DEFAULT_SANDBOX_URL = "https://conch-task-produce.ngrok-free.dev";
-  var sbParam = (location.search.match(/[?&]sandbox=([^&]+)/) || [])[1];
-  var sbStored = "";
+  var pubParam = (location.search.match(/[?&](?:publicUrl|sandbox)=([^&]+)/) || [])[1];
+  var pubStored = "";
   try {
-    if (sbParam === "off") localStorage.removeItem("soa.sandboxUrl");
-    else if (sbParam) localStorage.setItem("soa.sandboxUrl", decodeURIComponent(sbParam).replace(/\/+$/, ""));
-    sbStored = localStorage.getItem("soa.sandboxUrl") || "";
-  } catch (e) { sbStored = (sbParam && sbParam !== "off") ? decodeURIComponent(sbParam).replace(/\/+$/, "") : ""; }
-  window.SANDBOX_BASE_URL = (isRemoteHost || location.port === "8000") ? location.origin : (sbStored || DEFAULT_SANDBOX_URL || location.origin);
+    if (pubParam === "off") {
+      localStorage.removeItem("soa.publicUrl");
+      localStorage.removeItem("soa.sandboxUrl");
+    } else if (pubParam) {
+      var decodedPub = decodeURIComponent(pubParam).replace(/\/+$/, "");
+      localStorage.setItem("soa.publicUrl", decodedPub);
+      localStorage.setItem("soa.sandboxUrl", decodedPub);
+    }
+    pubStored = localStorage.getItem("soa.publicUrl") || localStorage.getItem("soa.sandboxUrl") || "";
+  } catch (e) {
+    pubStored = (pubParam && pubParam !== "off") ? decodeURIComponent(pubParam).replace(/\/+$/, "") : "";
+  }
+  window.PUBLIC_BASE_URL = (isRemoteHost || location.port === "8000") ? location.origin : (pubStored || DEFAULT_SANDBOX_URL || location.origin);
+  window.SANDBOX_BASE_URL = window.PUBLIC_BASE_URL;
+
+  // Cấu hình OTP ở client (mặc định bật theo docker-compose/run-service; ?otp=0 để tắt khi thử nghiệm không OTP)
+  var otpParam = (location.search.match(/[?&]otp=([^&]+)/) || [])[1];
+  window.OTP_REQUIRED = otpParam ? (otpParam !== "0" && otpParam !== "false") : true;
 
   // Hỗ trợ phiên người dùng thử nghiệm khi kiểm thử giao diện tự động (?demo=1)
   if (!sessionStorage.getItem("soa.user") && (location.search.indexOf("demo=1") >= 0 || location.hash.indexOf("demo=1") >= 0)) {

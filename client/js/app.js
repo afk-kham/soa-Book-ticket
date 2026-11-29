@@ -43,9 +43,18 @@
   var ICON_PLAY = '<i class="bi bi-play-circle-fill"></i>';
 
   /* ---------- Quản lý vòng đời trang & hẹn giờ ---------- */
-  var timers = [], page = 0, _accountDirty = false;
+  var timers = [], leaveHooks = [], page = 0, _accountDirty = false;
   function every(fn, ms) { timers.push(setInterval(fn, ms)); }
-  function leave() { timers.forEach(clearInterval); timers = []; page++; _accountDirty = false; window.onbeforeunload = null; }
+  function onLeave(fn) { leaveHooks.push(fn); }
+  function leave() {
+    timers.forEach(clearInterval);
+    timers = [];
+    leaveHooks.forEach(function (fn) { try { fn(); } catch (e) {} });
+    leaveHooks = [];
+    page++;
+    _accountDirty = false;
+    window.onbeforeunload = null;
+  }
   function current() {
     var p = page;
     return function () { return p === page; };
@@ -61,8 +70,17 @@
   };
   var FRIENDLY = {
     PAYMENT_SERVICE_UNAVAILABLE: "Cổng thanh toán đang tạm gián đoạn. Ghế của bạn vẫn được giữ — vui lòng thử lại sau ít phút.",
-    PAYMENT_SERVICE_ERROR: "Giao dịch chưa hoàn tất. Vui lòng kiểm tra lại hoặc chọn phương thức khác.",
-    VNPAY_NOT_CONFIGURED: "Cổng VNPAY tạm thời chưa sẵn sàng. Ghế của bạn vẫn được giữ — vui lòng chọn phương thức thanh toán khác.",
+    PAYMENT_SERVICE_ERROR: "Giao dịch chưa hoàn tất. Vui lòng thử lại sau ít phút.",
+    VNPAY_NOT_CONFIGURED: "Cổng thanh toán này tạm thời chưa sẵn sàng.",
+    PAYMENT_IN_PROGRESS: "Giao dịch thanh toán đang được xử lý. Vui lòng đợi trong giây lát.",
+    PAYMENT_AMOUNT_MISMATCH: "Số tiền thanh toán chưa khớp với đơn đặt vé. Vui lòng liên hệ hỗ trợ.",
+    PAID_NOT_DELETABLE: "Vé đã thanh toán không thể xóa.",
+    SHOWTIME_CLOSED: "Suất chiếu đã bắt đầu, không thể tiếp tục thanh toán.",
+    OTP_REQUIRED: "Vui lòng nhập mã OTP gửi tới email để xác nhận thanh toán.",
+    OTP_INVALID: "Mã OTP không đúng. Vui lòng kiểm tra lại email và nhập lại.",
+    OTP_EXPIRED: "Mã OTP đã hết hạn. Vui lòng bấm Gửi lại mã để nhận mã mới.",
+    OTP_LOCKED: "Bạn đã nhập sai mã OTP quá nhiều lần. Vui lòng thử lại sau ít phút.",
+    OTP_TOO_SOON: "Bạn vừa yêu cầu mã OTP. Vui lòng đợi giây lát trước khi gửi lại.",
     USER_NOT_FOUND: "Tài khoản không tồn tại. Vui lòng đăng nhập lại.",
     MOVIE_NOT_FOUND: "Phim này không còn tồn tại.",
     SHOWTIME_NOT_FOUND: "Suất chiếu không còn tồn tại, vui lòng chọn suất khác.",
@@ -71,8 +89,8 @@
     UNAUTHORIZED: "Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.",
     NOTIFICATION_SERVICE_ERROR: "Chưa gửi được mã OTP qua email. Vui lòng thử lại sau ít phút.",
     NOTIFICATION_SERVICE_UNAVAILABLE: "Dịch vụ gửi email đang tạm gián đoạn. Vui lòng thử lại sau ít phút.",
-    EMAIL_REQUIRED: "Tài khoản chưa có email để nhận mã OTP. Vui lòng đăng ký tài khoản có email.",
-    FORBIDDEN: "Bạn không có quyền xem đơn đặt vé này.",
+    EMAIL_REQUIRED: "Tài khoản chưa có email để nhận mã OTP. Vui lòng liên hệ hỗ trợ hoặc cập nhật email.",
+    FORBIDDEN: "Bạn không có quyền thanh toán đơn này.",
     NOT_FOUND: "Không tìm thấy thông tin yêu cầu.",
     INTERNAL_ERROR: "Hệ thống đang bận. Vui lòng thử lại sau ít phút."
   };
@@ -189,8 +207,14 @@
   function code(b) {
     return "SOA" + ("00000" + b.id).slice(-6);
   }
+  var LEGACY_METHODS = {
+    BANK_TRANSFER: { value: "BANK_TRANSFER", label: "Thanh toán qua QR", logo: "QR" },
+    MOMO: { value: "MOMO", label: "Ví MoMo", logo: "MoMo" },
+    VNPAY: { value: "VNPAY", label: "VNPAY-QR", logo: "VNPAY" },
+    CASH: { value: "CASH", label: "Tiền mặt", logo: "CASH" }
+  };
   function methodOf(v) {
-    return METHODS.filter(function (p) { return p.value === v; })[0];
+    return METHODS.filter(function (p) { return p.value === v; })[0] || LEGACY_METHODS[v];
   }
 
   /* ---------- Poster & Backdrop ---------- */
@@ -605,15 +629,28 @@
     }
   }
 
-  /* ---------- Thanh điều hướng Topbar ---------- */
+  function syncNavHeight() {
+    var tb = $(".topbar");
+    if (tb) {
+      document.documentElement.style.setProperty("--soa-nav-h", Math.round(tb.getBoundingClientRect().height) + "px");
+    }
+  }
+  window.addEventListener("resize", syncNavHeight, { passive: true });
+  if (typeof ResizeObserver !== "undefined" && $(".topbar")) {
+    new ResizeObserver(syncNavHeight).observe($(".topbar"));
+  }
+
+  /* ---------- Thanh điều hướng Topbar & Footer ---------- */
   function nav() {
-    var h = location.hash || "#/";
-    var mine = /^#\/(my|ticket|pay|result|account)/.test(h);
-    var sched = /^#\/schedule/.test(h);
-    var reg = /^#\/(regulations|privacy|terms)/.test(h);
-    var auth = /^#\/(login|register)/.test(h);
+    var h = (location.hash || "#/").split("?")[0];
+    var mine = /^#\/(my|ticket|pay|result|account)(\/|$)/.test(h);
+    var sched = /^#\/schedule(\/|$)/.test(h);
+    var showing = /^#\/(now-showing|movie|book)(\/|$)/.test(h);
+    var reg = /^#\/regulations(\/|$)/.test(h);
+    var priv = /^#\/privacy(\/|$)/.test(h);
+    var terms = /^#\/terms(\/|$)/.test(h);
     var links = [
-      ["#/", "Phim", !mine && !sched && !reg && !auth],
+      ["#/now-showing", "Phim", showing],
       ["#/schedule", "Lịch chiếu", sched],
       ["#/my", "Vé của tôi", mine]
     ];
@@ -626,8 +663,22 @@
       "</button>";
 
     $("#mainnav").innerHTML = links.map(function (l) {
-      return '<a href="' + l[0] + '" class="' + (l[2] ? "active" : "") + '">' + l[1] + "</a>";
+      return '<a href="' + l[0] + '" class="' + (l[2] ? "active" : "") + '"' + (l[2] ? ' aria-current="page"' : "") + ">" + l[1] + "</a>";
     }).join("");
+
+    $$(".cinema-footer a[href^='#/']").forEach(function (a) {
+      var target = a.getAttribute("href");
+      var isCur =
+        (target === "#/now-showing" && showing) ||
+        (target === "#/schedule" && sched) ||
+        (target === "#/my" && mine) ||
+        (target === "#/regulations" && reg) ||
+        (target === "#/privacy" && priv) ||
+        (target === "#/terms" && terms);
+      a.classList.toggle("active", isCur);
+      if (isCur) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    });
 
     $("#account").innerHTML = '<div class="d-flex align-items-center gap-2">' + themeBtn + (user
       ? '<div class="dropdown">' +
@@ -652,8 +703,10 @@
         var next = getTheme() === "light" ? "dark" : "light";
         localStorage.setItem("soa.theme", next);
         applyTheme(next);
+        syncNavHeight();
       };
     }
+    syncNavHeight();
 
     var lo = $("#logout");
     if (lo) {
@@ -665,6 +718,35 @@
         nav();
       };
     }
+  }
+
+  function renderMovieCard(m, opts) {
+    opts = opts || {};
+    var showtimeText = opts.showtimeText || "";
+    var showtimeClass = opts.showtimeClass || "none";
+    return '<a class="mcard" href="#/movie/' + m.id + '">' +
+      '<div class="mcard-poster-wrap">' +
+      poster(m) +
+      '<div class="mcard-hover-overlay">' +
+      (m.youtubeId ? '<button type="button" class="btn btn-outline-light btn-sm rounded-pill px-3 mcard-trailer-btn" data-trailer-id="' + esc(m.youtubeId) + '" data-trailer-title="' + esc(m.title) + '"><i class="bi bi-play-circle-fill text-danger me-1"></i>Xem trailer</button>' : "") +
+      '<span class="btn btn-primary btn-sm rounded-pill px-3 shadow">Chi tiết & Đặt vé</span>' +
+      '</div>' +
+      '</div>' +
+      '<div class="mcard-info">' +
+      '<h3 class="mcard-title" title="' + esc(m.title) + '">' + esc(m.title) + '</h3>' +
+      '<div class="mcard-sub">' +
+      '<span>' + esc(m.genre) + '</span> · <span>' + shortDuration(m.duration) + '</span>' +
+      '</div>' +
+      '<div class="mcard-showtimes ' + showtimeClass + '">' +
+      '<span class="showtime-dot"></span>' +
+      '<span class="showtime-text">' + esc(showtimeText) + '</span>' +
+      '</div>' +
+      (opts.extraSub ? '<div class="small text-secondary mt-1">' + esc(opts.extraSub) + '</div>' : "") +
+      '<div class="mcard-footer">' +
+      '<span class="btn btn-primary btn-sm w-100 mcard-btn">Đặt vé</span>' +
+      '</div>' +
+      '</div>' +
+      '</a>';
   }
 
   /* =============================================================================
@@ -751,7 +833,7 @@
         '<div class="slide-actions d-flex flex-wrap gap-3">' +
         '<a class="btn btn-primary btn-lg px-4" href="#/movie/' + m.id + '"><i class="bi bi-lightning-charge-fill me-1"></i> Đặt vé ngay</a>' +
         trailerBtn +
-        '<a class="btn btn-ghost btn-lg" href="#movies" data-scroll-movies>Tất cả phim</a>' +
+        '<a class="btn btn-ghost btn-lg" href="#/now-showing">Xem tất cả phim</a>' +
         "</div>" +
         "</div>" +
         '<div class="slide-poster-wrap d-none d-md-block">' +
@@ -848,31 +930,9 @@
       }
 
       gridEl.innerHTML = '<div class="grid movies-grid">' + list.map(function (m) {
-        var showtimeText = !sts ? "Đang cập nhật" : today[m.id] ? "● " + today[m.id] + " suất hôm nay" : count[m.id] ? "● " + count[m.id] + " suất sắp tới" : "● Sắp chiếu";
+        var showtimeText = !sts ? "Đang cập nhật" : today[m.id] ? today[m.id] + " suất hôm nay" : count[m.id] ? count[m.id] + " suất sắp tới" : "Sắp chiếu";
         var showtimeClass = !sts ? "none" : today[m.id] ? "today" : count[m.id] ? "soon" : "none";
-
-        return '<a class="mcard" href="#/movie/' + m.id + '">' +
-          '<div class="mcard-poster-wrap">' +
-          poster(m) +
-          '<div class="mcard-hover-overlay">' +
-          (m.youtubeId ? '<button type="button" class="btn btn-outline-light btn-sm rounded-pill px-3 mcard-trailer-btn" data-trailer-id="' + esc(m.youtubeId) + '" data-trailer-title="' + esc(m.title) + '"><i class="bi bi-play-circle-fill text-danger me-1"></i>Xem trailer</button>' : "") +
-          '<span class="btn btn-primary btn-sm rounded-pill px-3 shadow">Chi tiết & Đặt vé</span>' +
-          '</div>' +
-          '</div>' +
-          '<div class="mcard-info">' +
-          '<h3 class="mcard-title" title="' + esc(m.title) + '">' + esc(m.title) + '</h3>' +
-          '<div class="mcard-sub">' +
-          '<span>' + esc(m.genre) + '</span> · <span>' + shortDuration(m.duration) + '</span>' +
-          '</div>' +
-          '<div class="mcard-showtimes ' + showtimeClass + '">' +
-          '<span class="showtime-dot"></span>' +
-          '<span class="showtime-text">' + showtimeText.replace("● ", "") + '</span>' +
-          '</div>' +
-          '<div class="mcard-footer">' +
-          '<span class="btn btn-primary btn-sm w-100 mcard-btn">Đặt vé</span>' +
-          '</div>' +
-          '</div>' +
-          '</a>';
+        return renderMovieCard(m, { showtimeText: showtimeText, showtimeClass: showtimeClass });
       }).join("") + '</div>';
 
       $$(".mcard-trailer-btn").forEach(function (btn) {
@@ -1426,24 +1486,74 @@
   }
 
   /* =============================================================================
-     THANH TOÁN (10 PHÚT GIỮ GHẾ, VIETQR, MOMO, VNPAY)
+     THANH TOÁN QR TRỰC TIẾP & XÁC NHẬN OTP TRÊN ĐIỆN THOẠI
   ============================================================================= */
-  /* Khối xác thực OTP qua email (dùng ở trang thanh toán và trang xác nhận QR thử) */
   function otpHtml() {
+    var inputs = "";
+    for (var i = 0; i < 6; i++) {
+      inputs += '<input type="text" class="otp-digit" data-otp-idx="' + i + '" inputmode="numeric" maxlength="1" pattern="[0-9]"' +
+        (i === 0 ? ' autocomplete="one-time-code"' : ' autocomplete="off"') + ' aria-label="Chữ số OTP thứ ' + (i + 1) + '">';
+    }
     return '<div class="otp-box p-3 rounded border border-secondary">' +
-      '<div class="small text-secondary mb-2"><i class="bi bi-shield-lock-fill text-warning me-1"></i> Xác thực OTP qua email</div>' +
-      '<div class="d-flex gap-2">' +
-      '<input class="form-control bg-secondary-subtle border-secondary font-monospace" id="otp" inputmode="numeric" ' +
-      'maxlength="8" autocomplete="one-time-code" placeholder="Nhập mã OTP">' +
-      '<button type="button" class="btn btn-outline-warning text-nowrap" id="sendOtp">Gửi mã OTP</button>' +
+      '<div class="d-flex justify-content-between align-items-center gap-2 mb-2">' +
+      '<span class="small text-secondary"><i class="bi bi-shield-lock-fill text-warning me-1"></i> Xác thực OTP qua email</span>' +
+      '<button type="button" class="btn btn-outline-warning btn-sm text-nowrap" id="sendOtp">Gửi mã OTP</button>' +
       "</div>" +
-      '<div class="small mt-2" id="otp-msg">Bấm <b>Gửi mã OTP</b>, mã sẽ được gửi tới email của bạn.</div>' +
+      '<div class="otp-digits" id="otpDigits">' + inputs + "</div>" +
+      '<div class="small mt-2 text-secondary" id="otp-msg">Bấm <b>Gửi mã OTP</b>, sau đó nhập 6 chữ số được gửi tới email của bạn.</div>' +
       "</div>";
   }
 
-  function bindOtp(bookingId, username, tokenOverride) {
-    var btn = $("#sendOtp"), msg = $("#otp-msg"), input = $("#otp"), left = 0, sent = false;
+  function otpValue() {
+    var digits = $$("#otpDigits .otp-digit");
+    if (!digits.length) return "";
+    var v = digits.map(function (el) { return (el.value || "").replace(/\D/g, ""); }).join("");
+    return /^[0-9]{6}$/.test(v) ? v : "";
+  }
+
+  function bindOtp(bookingId, username, tokenOverride, onChange, onSent) {
+    var btn = $("#sendOtp"), msg = $("#otp-msg"), digits = $$("#otpDigits .otp-digit"), left = 0, sent = false;
     if (!btn) return;
+    function notifyChange() {
+      if (typeof onChange === "function") onChange(otpValue());
+    }
+    function fillFrom(startIdx, raw) {
+      var clean = String(raw || "").replace(/\D/g, "");
+      if (!clean) return;
+      for (var j = 0; j < clean.length && (startIdx + j) < digits.length; j++) {
+        digits[startIdx + j].value = clean.charAt(j);
+      }
+      var nextIdx = Math.min(digits.length - 1, startIdx + clean.length);
+      digits[nextIdx].focus();
+      notifyChange();
+    }
+    digits.forEach(function (inp, idx) {
+      inp.addEventListener("input", function () {
+        var val = inp.value.replace(/\D/g, "");
+        if (val.length > 1) {
+          fillFrom(idx, val);
+          return;
+        }
+        inp.value = val;
+        if (val && idx < digits.length - 1) digits[idx + 1].focus();
+        notifyChange();
+      });
+      inp.addEventListener("keydown", function (ev) {
+        if (ev.key === "Backspace" && !inp.value && idx > 0) {
+          digits[idx - 1].value = "";
+          digits[idx - 1].focus();
+          notifyChange();
+        }
+      });
+      inp.addEventListener("paste", function (ev) {
+        var txt = (ev.clipboardData || window.clipboardData).getData("text");
+        if (txt) {
+          ev.preventDefault();
+          fillFrom(idx, txt);
+        }
+      });
+    });
+
     function paint() {
       btn.disabled = left > 0;
       btn.textContent = left > 0 ? "Gửi lại (" + left + "s)" : sent ? "Gửi lại mã" : "Gửi mã OTP";
@@ -1454,20 +1564,21 @@
       try {
         var r = await call("booking", "POST", "/api/booking/" + encodeURIComponent(bookingId) + "/otp", { username: username }, tokenOverride);
         sent = true;
-        left = 30;
+        left = Number(r.resendAfterSeconds || 30);
         msg.className = "small mt-2 text-success";
-        msg.innerHTML = "Đã gửi mã OTP tới <b>" + esc(r.maskedEmail) + "</b> (hiệu lực " + Math.round(r.expiresInSeconds / 60) + " phút)." +
-          (r.devOtp ? ' <span class="text-warning">Chế độ demo — mã: <b class="font-monospace">' + esc(r.devOtp) + "</b></span>" : "") +
-          (r.delivery === "SIMULATED" && !r.devOtp ? ' <span class="text-secondary">(giả lập: mã được ghi trong log Notification)</span>' : "");
-        if (r.devOtp) input.value = r.devOtp;
-        var errEl = $("#err");
+        msg.innerHTML = "Mã đã được gửi tới <b>" + esc(r.maskedEmail) + "</b> (hiệu lực " + Math.max(1, Math.round((r.expiresInSeconds || 300) / 60)) + " phút).";
+        var errEl = $("#confirmErr");
         if (errEl) errEl.innerHTML = "";
-        input.focus();
+        if (typeof onSent === "function") onSent();
+        if (digits[0]) digits[0].focus();
       } catch (e) {
-        if (e.code === "OTP_TOO_SOON") left = 15;
+        if (e.code === "OTP_TOO_SOON") {
+          var mSec = String(e.message || "").match(/(\d+)\s*giây/i);
+          left = mSec ? Number(mSec[1]) : 30;
+        }
         msg.className = "small mt-2 text-danger";
         if (e.code === "EMAIL_REQUIRED") {
-          msg.innerHTML = '⚠ ' + esc(e.message) + ' <a href="#/account" class="text-warning fw-semibold text-decoration-underline ms-1">Cập nhật email ngay</a>';
+          msg.innerHTML = '⚠ ' + esc(e.message) + " Vui lòng liên hệ hỗ trợ (hotro@soacinema.vn) hoặc cập nhật email trong tài khoản.";
         } else {
           msg.textContent = "⚠ " + e.message;
         }
@@ -1476,12 +1587,12 @@
     };
     every(function () { if (left > 0) { left--; paint(); } }, 1000);
     paint();
+    notifyChange();
   }
 
-  function otpValue() {
-    var el = $("#otp");
-    var v = el ? el.value.trim() : "";
-    return /^[0-9]{4,8}$/.test(v) ? v : "";
+  function isPublicQrUrlValid(url) {
+    if (!url || typeof url !== "string") return false;
+    return !/^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?(\/|$)/i.test(url.trim());
   }
 
   async function pay(id) {
@@ -1490,7 +1601,7 @@
     show(
       steps(2) +
       '<div class="book pay booking-layout">' +
-      '<div class="skel" style="height:520px;border-radius:20px"></div>' +
+      '<div class="skel" style="height:480px;border-radius:20px"></div>' +
       '<div class="skel" style="height:440px;border-radius:20px"></div>' +
       "</div>"
     );
@@ -1513,35 +1624,51 @@
     var b = o.b, deadline = toDate(b.expiresAt);
     var priceNotice = sessionStorage.getItem("soa.priceNotice");
     if (priceNotice) sessionStorage.removeItem("soa.priceNotice");
-    var method = sessionStorage.getItem("soa.method") || METHODS[0].value;
-    var qrMode = "BANK"; // "BANK" hoặc "SANDBOX"
-    var busy = false;
-    if (!methodOf(method)) method = METHODS[0].value;
+    var ptQuery = b.payToken ? ("?pt=" + encodeURIComponent(b.payToken)) : "";
+    var basePublic = (window.PUBLIC_BASE_URL || window.SANDBOX_BASE_URL || "").replace(/\/+$/, "");
+    var confirmPath = "#/confirm-pay/" + id + ptQuery;
+    var confirmFullUrl = basePublic + "/" + confirmPath;
+    var qrValid = isPublicQrUrlValid(basePublic);
+    var settled = false;
+
+    var qrBlockHtml = qrValid
+      ? '<div class="d-flex flex-column flex-md-row gap-4 align-items-center">' +
+        '<div class="text-center">' +
+        '<div class="pay-qr-frame mx-auto">' + QR.svg(confirmFullUrl, { label: "Quét mã để thanh toán" }) + "</div>" +
+        '<div class="small text-secondary mt-2">Quét mã bằng camera điện thoại</div>' +
+        "</div>" +
+        '<div class="flex-grow-1">' +
+        '<ol class="howto small text-secondary ps-3 mb-3">' +
+        '<li class="mb-2"><b>Mở camera điện thoại</b> và quét mã QR bên cạnh.</li>' +
+        '<li class="mb-2"><b>Nhập mã xác nhận</b> gửi tới email của bạn.</li>' +
+        '<li class="mb-0">Bấm <b>Tôi đã thanh toán</b> trên điện thoại để nhận vé.</li>' +
+        "</ol>" +
+        '<div class="pay-waiting-pill" id="payWaitStatus" aria-live="polite">' +
+        '<span class="spinner-border spinner-border-sm text-warning flex-shrink-0" role="status" aria-hidden="true"></span>' +
+        '<span id="payWaitText">Đang chờ bạn xác nhận thanh toán trên điện thoại…</span>' +
+        "</div>" +
+        '<div class="mt-3 d-none d-md-block">' +
+        '<a href="' + esc(confirmPath) + '" class="btn btn-outline-warning btn-sm"><i class="bi bi-phone me-1"></i>Thanh toán ngay trên thiết bị này</a>' +
+        "</div>" +
+        "</div>" +
+        "</div>"
+      : '<div class="alert alert-warning mb-3"><i class="bi bi-exclamation-circle me-2"></i>Chưa thể tạo mã thanh toán lúc này, vui lòng thử lại hoặc liên hệ hỗ trợ.</div>' +
+        '<div class="pay-waiting-pill" id="payWaitStatus" aria-live="polite">' +
+        '<span class="spinner-border spinner-border-sm text-warning flex-shrink-0" role="status" aria-hidden="true"></span>' +
+        '<span id="payWaitText">Đang chờ xác nhận thanh toán…</span>' +
+        "</div>";
 
     show(
       back("#/my", "Vé của tôi") + steps(2) +
       '<div class="book pay booking-layout">' +
       '<div class="panel">' +
-      '<div class="panel-head d-flex justify-content-between align-items-center">' +
-      '<div><b class="fs-5">Phương thức thanh toán</b></div>' +
+      '<div class="panel-head d-flex justify-content-between align-items-center mb-3">' +
+      '<h1 class="fs-5 mb-0 fw-bold"><i class="bi bi-qr-code-scan text-warning me-2"></i>Quét mã để thanh toán</h1>' +
+      '<span class="badge bg-warning-subtle text-warning px-3 py-1 rounded-pill">Chờ thanh toán</span>' +
       "</div>" +
-
-      '<div class="methods-group my-3" id="methods">' +
-      METHODS.map(function (p) {
-        return '<label class="method-card d-flex align-items-center justify-content-between p-3 mb-2 rounded border border-secondary">' +
-          '<div class="d-flex align-items-center gap-3">' +
-          '<input type="radio" name="method" class="form-check-input" value="' + p.value + '"' + (p.value === method ? " checked" : "") + ">" +
-          '<div>' +
-          '<b class="d-block">' + esc(p.label) + "</b>" +
-          '<small class="text-secondary">' + esc(p.hint) + "</small>" +
-          "</div>" +
-          "</div>" +
-          '<span class="method-badge ' + p.value + '">' + esc(p.logo) + "</span>" +
-          "</label>";
-      }).join("") +
-      "</div>" +
-
-      '<div id="pay-box"></div>' +
+      '<a href="' + esc(confirmPath) + '" class="btn btn-primary btn-lg w-100 mb-3 d-md-none fw-bold"><i class="bi bi-phone me-2"></i>Thanh toán ngay trên thiết bị này</a>' +
+      qrBlockHtml +
+      (qrValid ? "" : '<div class="mt-3 d-none d-md-block"><a href="' + esc(confirmPath) + '" class="btn btn-primary"><i class="bi bi-phone me-1"></i>Thanh toán ngay trên thiết bị này</a></div>') +
       "</div>" +
 
       '<aside class="panel summary order-summary-panel">' +
@@ -1557,14 +1684,6 @@
 
       orderSummary(o, priceNotice ? '<div class="alert alert-info py-2 px-3 small mb-3"><i class="bi bi-info-circle me-1"></i>' + esc(priceNotice) + '</div>' : "") +
 
-      '<div id="otp-wrap" class="mb-3">' + otpHtml() + "</div>" +
-
-      '<div id="err"></div>' +
-
-      '<button class="btn btn-primary btn-lg w-100 py-3 font-weight-bold" id="paid">' +
-      '<i class="bi bi-check2-circle me-1"></i> Tôi đã thanh toán' +
-      "</button>" +
-
       '<button class="btn btn-outline-danger w-100 mt-2 py-2" id="cancel">' +
       '<i class="bi bi-x-circle me-1"></i> Hủy đơn &amp; nhả ghế' +
       "</button>" +
@@ -1572,173 +1691,84 @@
       "</div>"
     );
 
-    function box() {
-      var p = methodOf(method), amount = b.totalPrice, ref = code(b), qr, info;
-      var ptQuery = b.payToken ? ("?pt=" + encodeURIComponent(b.payToken)) : "";
-      var sandboxUrl = (window.SANDBOX_BASE_URL || location.origin) + "/#/sandbox-pay/" + id + ptQuery;
-
-      if (qrMode === "SANDBOX") {
-        qr = sandboxUrl;
-        info = row("Chế độ thử nghiệm", '<span class="badge bg-warning text-dark">Mobile Sandbox</span>') +
-          row("Mã đơn hàng", '<b class="ref font-monospace text-warning">' + ref + "</b>", ref, "mã đơn hàng") +
-          row("Số tiền thanh toán", money(amount), String(amount), "số tiền");
-      } else if (method === "BANK_TRANSFER") {
-        qr = QR.vietQR({ bin: BANK.bin, account: BANK.account, amount: amount, content: ref });
-        info = row("Ngân hàng nhận", esc(BANK.bank)) +
-          row("Số tài khoản", esc(BANK.account), BANK.account, "số tài khoản") +
-          row("Chủ tài khoản", esc(BANK.holder)) +
-          row("Số tiền thanh toán", money(amount), String(amount), "số tiền") +
-          row("Nội dung chuyển khoản", '<b class="ref font-monospace text-warning">' + ref + "</b>", ref, "nội dung");
-      } else {
-        qr = "SOACINEMA|" + method + "|" + ref + "|" + amount;
-        info = row("Đơn vị thụ hưởng", "SOA Cinema") +
-          row("Mã đơn hàng", '<b class="ref font-monospace text-warning">' + ref + "</b>", ref, "mã đơn hàng") +
-          row("Số tiền thanh toán", money(amount), String(amount), "số tiền");
-      }
-
-      var stepsTxt = qrMode === "SANDBOX"
-        ? ["Dùng <b>Camera điện thoại</b> quét mã QR bên cạnh.", "Trình duyệt trên điện thoại sẽ mở trang xác nhận thanh toán mô phỏng.", "Bấm nút <b>Xác nhận thanh toán thử</b> để hoàn tất ngay lập tức!"]
-        : method === "BANK_TRANSFER"
-          ? ["Mở ứng dụng ngân hàng, chọn <b>Quét mã QR</b>.", "Kiểm tra đúng số tiền và nội dung <b>" + ref + "</b> (đã điền sẵn).", "Xác nhận chuyển tiền, sau đó bấm <b>Tôi đã thanh toán</b>."]
-          : method === "MOMO"
-            ? ["Mở ứng dụng <b>MoMo</b>, chọn biểu tượng <b>Quét mã</b>.", "Quét mã QR bên cạnh và kiểm tra đúng số tiền.", "Xác nhận thanh toán, sau đó bấm <b>Tôi đã thanh toán</b>."]
-            : ["Mở app ngân hàng hoặc ví hỗ trợ <b>VNPAY-QR</b>.", "Quét mã QR bên cạnh và kiểm tra đúng số tiền.", "Xác nhận thanh toán, sau đó bấm <b>Tôi đã thanh toán</b>."];
-
-      var qrLabel = qrMode === "SANDBOX" ? "QR Thử nghiệm trên di động" : ("Mã QR thanh toán " + p.label);
-      var qrCap = qrMode === "SANDBOX" ? "Quét thử bằng điện thoại" : (esc(p.logo) + " · " + money(amount));
-
-      $("#pay-box").innerHTML =
-        '<div class="paybox ' + method + ' p-3 rounded border border-secondary mt-3">' +
-        '<div class="d-flex justify-content-center mb-3">' +
-        '<div class="qr-mode-tabs">' +
-        '<button type="button" class="qr-mode-btn ' + (qrMode === "BANK" ? "active" : "") + '" id="btnQrBank">Mã thanh toán ' + esc(p.logo) + '</button>' +
-        '<button type="button" class="qr-mode-btn ' + (qrMode === "SANDBOX" ? "active" : "") + '" id="btnQrSandbox"><i class="bi bi-phone me-1"></i>Quét thử bằng điện thoại</button>' +
-        '</div>' +
-        '</div>' +
-        '<div class="d-flex flex-column flex-md-row gap-4 align-items-center">' +
-        '<div class="qr-wrap text-center">' +
-        '<div class="qr p-2 bg-white rounded shadow-sm d-inline-block">' + QR.svg(qr, { label: qrLabel }) + "</div>" +
-        '<div class="qr-cap mt-2 text-secondary small font-weight-bold">' + qrCap + "</div>" +
-        "</div>" +
-        '<div class="pay-info flex-grow-1">' +
-        info +
-        '<ol class="howto small text-secondary ps-3 mt-3 mb-0">' +
-        stepsTxt.map(function (s) { return '<li class="mb-1">' + s + "</li>"; }).join("") +
-        "</ol>" +
-        "</div>" +
-        "</div>" +
-        "</div>";
-
-      var btnBank = $("#btnQrBank");
-      if (btnBank) btnBank.onclick = function () { qrMode = "BANK"; box(); };
-      var btnSandbox = $("#btnQrSandbox");
-      if (btnSandbox) btnSandbox.onclick = function () { qrMode = "SANDBOX"; box(); };
-
-      $$("#pay-box [data-copy]").forEach(function (el) {
-        el.onclick = function () { copy(el.dataset.copy, el.dataset.label); };
-      });
-    }
-
-    function row(k, v, copyVal, label) {
-      return '<div class="soa-info-row">' +
-        '<span class="soa-info-label">' + k + "</span>" +
-        '<b class="soa-info-value d-flex align-items-center gap-2">' + v +
-        (copyVal ? ' <button class="btn btn-sm btn-outline-secondary p-1 lh-1" type="button" data-copy="' + esc(copyVal) + '" data-label="' + esc(label) + '" title="Sao chép ' + esc(label) + '">' + ICON_COPY + "</button>" : "") +
-        "</b></div>";
-    }
+    $$(".summary [data-copy]").forEach(function (el) {
+      el.onclick = function () { copy(el.dataset.copy, el.dataset.label); };
+    });
 
     function tick() {
       var left = deadline ? deadline - new Date() : 0, total = 10 * 60 * 1000;
-      var mmssStr = mmss(left);
       var urgent = left < 60000;
-
-      $("#left").textContent = mmssStr;
-
-      var bar = $("#bar");
-      var pct = Math.max(0, Math.min(100, left / total * 100));
-      bar.style.width = pct + "%";
-      bar.classList.toggle("bg-danger", urgent);
-      bar.classList.toggle("bg-warning", !urgent);
-
-      var holdBox = $("#hold");
-      holdBox.classList.toggle("border-danger", urgent);
-
-      if (deadline && left <= 0 && !busy) {
-        busy = true;
-        recheck();
+      var leftEl = $("#left"), bar = $("#bar"), holdBox = $("#hold");
+      if (leftEl) leftEl.textContent = mmss(left);
+      if (bar) {
+        bar.style.width = Math.max(0, Math.min(100, left / total * 100)) + "%";
+        bar.classList.toggle("bg-danger", urgent);
+        bar.classList.toggle("bg-warning", !urgent);
+      }
+      if (holdBox) holdBox.classList.toggle("border-danger", urgent);
+      if (deadline && left <= 0 && !settled) {
+        pollOnce(true);
       }
     }
 
-    async function recheck() {
-      var nb = await soft("booking", "/api/booking/" + id, null);
-      if (!alive() || !nb) { busy = false; return; }
-      if (nb.status === "PAID") { location.hash = "#/ticket/" + id; return; }
-      if (nb.status === "CANCELLED") { o.b = nb; leave(); expired(o); return; }
-      busy = false;
+    var pollTimer = null;
+    var pollDelay = 3000;
+    var polling = false;
+
+    function clearPollTimer() {
+      if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
     }
 
-    $$("#methods input").forEach(function (r) {
-      r.onchange = function () {
-        method = r.value;
-        sessionStorage.setItem("soa.method", method);
-        $("#paid").innerHTML = payLabel();
-        syncOtp();
-        box();
-      };
-    });
-
-    function syncOtp() {
-      $("#otp-wrap").style.display = method === "VNPAY" ? "none" : "";
+    function schedulePoll() {
+      clearPollTimer();
+      if (!alive() || settled || document.visibilityState !== "visible") return;
+      pollTimer = setTimeout(function () { pollOnce(false); }, pollDelay);
     }
 
-    function payLabel() {
-      return method === "VNPAY"
-        ? '<i class="bi bi-credit-card me-1"></i> Thanh toán qua VNPAY (Sandbox)'
-        : '<i class="bi bi-check2-circle me-1"></i> Tôi đã thanh toán';
-    }
-
-    $("#paid").onclick = async function () {
-      var btn = this;
-      if (busy) return;
-      busy = true;
-      btn.disabled = true;
-      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span> Đang xác nhận giao dịch...';
-      $("#err").innerHTML = "";
-
+    async function pollOnce(force) {
+      if (!alive() || settled || polling) return;
+      if (!force && document.visibilityState !== "visible") return;
+      polling = true;
+      var waitTxt = $("#payWaitText");
       try {
-        if (method === "VNPAY") {
-          // Chuyển sang cổng VNPAY Sandbox; kết quả quay về #/vnpay-return/<id>/ok|fail
-          // Gửi kèm hạn giữ ghế để link VNPAY hết hạn trước khi Booking hủy đơn
-          var v = await call("payment", "POST", "/api/payment/vnpay/create", { bookingId: b.id, amount: b.totalPrice, expiresAt: b.expiresAt });
-          location.href = v.paymentUrl;
+        var nb = await call("booking", "GET", "/api/booking/" + encodeURIComponent(id));
+        if (!alive() || settled) return;
+        pollDelay = 3000;
+        if (waitTxt) waitTxt.textContent = "Đang chờ bạn xác nhận thanh toán trên điện thoại…";
+        if (nb.status === "PAID") {
+          settled = true;
+          clearPollTimer();
+          toast("Thanh toán thành công");
+          location.hash = "#/ticket/" + id;
           return;
         }
-        var code = otpValue();
-        var payBody = { username: user.username, paymentMethod: method };
-        if (code) payBody.otp = code;
-        var r = await call("booking", "POST", "/api/booking/" + id + "/pay", payBody);
-        if (r.status === "PAID") {
-          sessionStorage.setItem("soa.paid." + id, JSON.stringify({
-            method: method,
-            transactionId: r.payment && r.payment.transactionId,
-            notification: r.notification
-          }));
-          location.hash = "#/ticket/" + id + "/new";
+        if (nb.status === "CANCELLED") {
+          settled = true;
+          clearPollTimer();
+          o.b = nb;
+          leave();
+          expired(o);
           return;
         }
-        $("#err").innerHTML = '<div class="alert alert-warning small mb-3">⚠ Giao dịch chưa được ghi nhận. Ghế vẫn được giữ — vui lòng thử lại hoặc chọn phương thức khác.</div>';
       } catch (e) {
-        if (e.code === "ALREADY_PAID") { location.hash = "#/ticket/" + id; return; }
-        if (e.code === "BOOKING_CANCELLED") { recheck(); return; }
-        var userMsg = (e.message && e.message.indexOf("500") < 0 && e.message.indexOf("5005") < 0 && e.message.indexOf("ECONN") < 0)
-          ? e.message
-          : "Hệ thống thanh toán đang bảo trì tạm thời. Đơn đặt vé và chỗ ngồi của quý khách vẫn được giữ an toàn. Vui lòng thử lại sau ít phút hoặc chọn phương thức thanh toán khác.";
-        $("#err").innerHTML = '<div class="alert alert-danger small mb-3">⚠ ' + esc(userMsg) + "</div>";
+        if (!alive() || settled) return;
+        pollDelay = Math.min(10000, Math.round(pollDelay * 1.6));
+        if (waitTxt) waitTxt.textContent = "Đang kiểm tra lại kết nối…";
+      } finally {
+        polling = false;
+        if (alive() && !settled) schedulePoll();
       }
-      busy = false;
-      btn.disabled = false;
-      btn.innerHTML = payLabel();
-    };
+    }
+
+    function onVisibility() {
+      if (document.visibilityState === "visible") pollOnce(false);
+      else clearPollTimer();
+    }
+    document.addEventListener("visibilitychange", onVisibility);
+    onLeave(function () {
+      clearPollTimer();
+      document.removeEventListener("visibilitychange", onVisibility);
+    });
 
     $("#cancel").onclick = function () {
       confirmDialog(
@@ -1759,13 +1789,9 @@
       );
     };
 
-    $("#paid").innerHTML = payLabel();
-    syncOtp();
-    bindOtp(id, user.username);
-    box();
     tick();
     every(tick, 1000);
-    every(function () { if (!busy) { busy = true; recheck(); } }, 5000);
+    schedulePoll();
   }
 
   function expired(o) {
@@ -1773,10 +1799,10 @@
       back("#/my", "Vé của tôi") +
       stateBox(
         "⌛",
-        "Đơn đã hết thời gian giữ ghế",
+        "Đơn đã hết hạn, ghế đã được nhả",
         "Đơn " + code(o.b) + " chưa được thanh toán trong thời gian 10 phút giữ chỗ nên đã tự động hủy và ghế đã được nhả.",
         '<div class="d-flex justify-content-center gap-3 mt-4">' +
-        '<a class="btn btn-primary" href="#/book/' + o.b.movieId + "/" + o.b.showtimeId + '">Chọn lại ghế</a>' +
+        '<a class="btn btn-primary" href="#/book/' + o.b.movieId + "/" + o.b.showtimeId + '">Chọn lại suất</a>' +
         '<a class="btn btn-outline-light" href="#/my">Vé của tôi</a>' +
         "</div>"
       )
@@ -1784,35 +1810,74 @@
   }
 
   /* =============================================================================
-     THANH TOÁN THỬ NGHIỆM SANDBOX TRÊN DI ĐỘNG (YÊU CẦU L3)
+     XÁC NHẬN THANH TOÁN TRÊN ĐIỆN THOẠI (#/confirm-pay/:id)
   ============================================================================= */
-  async function sandboxPay(id) {
+  async function confirmPay(id) {
     var alive = current();
+    if (!/^\d+$/.test(String(id || "").trim())) {
+      show(stateBox("⚠️", "Không tìm thấy đơn đặt vé", "Mã đơn đặt vé không hợp lệ.", '<a href="#/" class="btn btn-primary mt-3">Về trang chủ</a>'));
+      return;
+    }
+
     var ptMatch = location.hash.match(/[?&]pt=([^&]+)/);
     var payToken = ptMatch ? decodeURIComponent(ptMatch[1]) : "";
     show(
       '<div class="container py-5" style="max-width: 520px;">' +
       '<div class="skel" style="height:440px;border-radius:20px"></div>' +
-      '</div>'
+      "</div>"
     );
 
     var b;
     try {
       b = await call("booking", "GET", "/api/booking/" + encodeURIComponent(id), undefined, payToken);
     } catch (e) {
-      if (alive()) {
-        show(stateBox("⚠️", "Không tìm thấy đơn", "Đơn đặt vé này không tồn tại, đã hết hạn hoặc liên kết thanh toán không còn hiệu lực.", '<a href="#/" class="btn btn-primary mt-3">Về trang chủ</a>'));
+      if (!alive()) return;
+      if (e.code === "UNAUTHORIZED") {
+        show(
+          '<div class="container py-4" style="max-width: 440px;">' +
+          '<div class="panel p-4">' +
+          '<h1 class="h5 fw-bold mb-2">Đăng nhập để xác nhận thanh toán</h1>' +
+          '<p class="text-secondary small mb-3">Phiên xác thực yêu cầu đăng nhập tài khoản đặt vé.</p>' +
+          '<div id="cpLoginErr"></div>' +
+          '<form id="cpLoginForm" novalidate>' +
+          '<div class="mb-3"><label class="form-label small text-secondary" for="cpUser">Tên đăng nhập</label><input class="form-control bg-secondary-subtle border-secondary" id="cpUser" autocomplete="username" required></div>' +
+          '<div class="mb-3"><label class="form-label small text-secondary" for="cpPass">Mật khẩu</label><input class="form-control bg-secondary-subtle border-secondary" id="cpPass" type="password" autocomplete="current-password" required></div>' +
+          '<button type="submit" class="btn btn-primary w-100" id="cpLoginBtn">Đăng nhập &amp; Tiếp tục</button>' +
+          "</form></div></div>"
+        );
+        $("#cpLoginForm").onsubmit = async function (ev) {
+          ev.preventDefault();
+          var u = $("#cpUser").value.trim(), pw = $("#cpPass").value, errBox = $("#cpLoginErr");
+          if (!u || !pw) { errBox.innerHTML = '<div class="alert alert-danger py-2 small">Vui lòng nhập đủ tên đăng nhập và mật khẩu.</div>'; return; }
+          try {
+            var res = await call("user", "POST", "/api/login", { username: u, password: pw });
+            user = res.user;
+            if (res.token) user.token = res.token;
+            sessionStorage.setItem("soa.user", JSON.stringify(user));
+            nav();
+            confirmPay(id);
+          } catch (le) {
+            errBox.innerHTML = '<div class="alert alert-danger py-2 small">⚠ ' + esc(le.message) + "</div>";
+          }
+        };
+        return;
       }
+      if (e.code === "FORBIDDEN") {
+        show(stateBox("🔒", "Không có quyền truy cập", "Bạn không có quyền thanh toán đơn này.", '<a href="#/" class="btn btn-primary mt-3">Về trang chủ</a>'));
+        return;
+      }
+      show(stateBox("⚠️", "Không tìm thấy đơn đặt vé", "Đơn đặt vé này không tồn tại, đã hết hạn hoặc liên kết thanh toán không còn hiệu lực.", '<a href="#/" class="btn btn-primary mt-3">Về trang chủ</a>'));
       return;
     }
     if (!alive()) return;
 
     if (b.status === "PAID") {
-      location.hash = "#/ticket/" + id;
+      if (user) { location.hash = "#/ticket/" + id; return; }
+      show(stateBox("✅", "Đơn đã được thanh toán", "Đơn đặt vé " + code(b) + " đã thanh toán thành công.", '<a href="#/ticket/' + esc(id) + '" class="btn btn-primary mt-3">Xem vé</a>'));
       return;
     }
-    if (b.status === "CANCELLED") {
-      show(stateBox("⌛", "Đơn đã hết hạn", "Đơn đặt vé này đã hết thời gian giữ chỗ 10 phút.", '<a href="#/" class="btn btn-primary mt-3">Chọn suất khác</a>'));
+    if (b.status === "CANCELLED" || (b.expiresAt && toDate(b.expiresAt) <= new Date())) {
+      show(stateBox("⌛", "Đơn đã hết hạn hoặc đã bị hủy", "Đơn đặt vé " + code(b) + " đã hết thời gian giữ ghế và ghế đã được nhả.", '<a href="#/" class="btn btn-primary mt-3">Chọn suất khác</a>'));
       return;
     }
 
@@ -1820,79 +1885,149 @@
       soft("movie", "/api/movies/" + b.movieId, null),
       soft("showtime", "/api/showtimes/" + b.showtimeId, null)
     ]);
-    var m = enrichMovie(r[0] || { title: "Phim #" + b.movieId });
+    if (!alive()) return;
+    var m = enrichMovie(r[0] || { id: b.movieId, title: "Phim #" + b.movieId });
     var st = r[1] || {};
     var w = when(st.time);
+    var deadline = toDate(b.expiresAt);
+    var requireOtp = window.OTP_REQUIRED !== false;
+
+    function renderStepper(stepIdx) {
+      var el = $("#cpStepper");
+      if (!el || !requireOtp) return;
+      var labels = ["Gửi mã", "Nhập mã", "Xác nhận"];
+      el.innerHTML = labels.map(function (lb, i) {
+        var cls = i < stepIdx ? "done" : i === stepIdx ? "active" : "";
+        return '<span class="confirm-step ' + cls + '">' + (i + 1) + ". " + lb + "</span>";
+      }).join("");
+    }
 
     show(
       '<div class="container py-4" style="max-width: 520px;">' +
-      '<div class="card border-warning p-4 shadow-lg text-center" style="border-radius: 20px;">' +
-      '<div class="d-flex align-items-center justify-content-center gap-2 mb-3">' +
+      '<div class="panel p-4 shadow-lg" style="border-radius: 20px;">' +
+      '<div class="d-flex align-items-center justify-content-between gap-2 mb-3">' +
+      '<div class="d-flex align-items-center gap-2">' +
       '<span class="brand-mark">▶</span>' +
-      '<span class="fs-4 fw-bold">SOA<b>Cinema</b></span>' +
-      '</div>' +
-      '<div class="mb-3">' +
-      '<span class="badge bg-warning text-dark px-3 py-1 fs-6 rounded-pill"><i class="bi bi-phone me-1"></i>Thanh toán di động mô phỏng</span>' +
-      '</div>' +
+      '<span class="fs-5 fw-bold">SOA<b>Cinema</b></span>' +
+      "</div>" +
+      '<span class="badge bg-warning-subtle text-warning font-monospace" id="cpLeft">--:--</span>' +
+      "</div>" +
+      (requireOtp ? '<div class="confirm-stepper mb-3" id="cpStepper"></div>' : "") +
       '<div class="d-flex gap-3 align-items-center text-start p-3 rounded bg-body-tertiary border border-secondary mb-3">' +
       poster(m, "sm") +
-      '<div>' +
-      '<h5 class="mb-1">' + esc(m.title) + '</h5>' +
-      '<div class="text-secondary small">' + (st.cinema ? esc(st.cinema) + " · Phòng " + esc(st.room) : "") + '</div>' +
-      '<div class="text-warning small">' + (w ? w.hm + " · " + dayLabel(w.date) + " " + w.dm : "") + '</div>' +
-      '</div>' +
-      '</div>' +
-      '<div class="soa-info-row"><span class="soa-info-label">Mã đặt vé</span><b class="soa-info-value text-warning font-monospace">' + code(b) + '</b></div>' +
-      '<div class="soa-info-row"><span class="soa-info-label">Khách hàng</span><b class="soa-info-value">' + esc(b.username) + '</b></div>' +
-      '<div class="soa-info-row"><span class="soa-info-label">Ghế đã chọn</span><b class="soa-info-value text-warning">' + esc(b.seats.join(", ")) + '</b></div>' +
-      '<div class="soa-info-row"><span class="soa-info-label">Tổng tiền</span><b class="soa-info-value fs-4 text-warning">' + money(b.totalPrice) + '</b></div>' +
-      '<div class="text-start mt-3">' + otpHtml() + "</div>" +
-      '<div id="sandboxErr"></div>' +
-      '<button type="button" class="btn btn-primary btn-lg w-100 py-3 mt-4 fw-bold shadow" id="btnConfirmSandbox">' +
-      '<i class="bi bi-check-circle-fill me-2"></i> Xác nhận thanh toán thử' +
-      '</button>' +
-      '<a href="#/pay/' + b.id + '" class="btn btn-outline-secondary w-100 mt-2 py-2 small">Quay lại trang chi tiết thanh toán</a>' +
-      '</div>' +
-      '</div>'
+      '<div class="min-w-0">' +
+      '<h1 class="h6 fw-bold mb-1">' + esc(m.title) + "</h1>" +
+      '<div class="text-secondary small">' + (st.cinema ? esc(st.cinema) + " · Phòng " + esc(st.room) : "") + "</div>" +
+      '<div class="text-warning small">' + (st.time ? w.hm + " · " + dayLabel(w.date) + " " + w.dm : "") + "</div>" +
+      "</div>" +
+      "</div>" +
+      '<div class="soa-info-row"><span class="soa-info-label">Mã đặt vé</span><b class="soa-info-value text-warning font-monospace">' + code(b) + "</b></div>" +
+      '<div class="soa-info-row"><span class="soa-info-label">Ghế đã chọn</span><b class="soa-info-value text-warning">' + esc(b.seats.join(", ")) + "</b></div>" +
+      '<div class="soa-info-row"><span class="soa-info-label">Tổng thanh toán</span><b class="soa-info-value fs-4 text-warning">' + money(b.totalPrice) + "</b></div>" +
+      '<div class="text-start mt-3" id="cpOtpWrap">' + (requireOtp ? otpHtml() : "") + "</div>" +
+      '<div id="confirmErr" class="mt-3"></div>' +
+      '<button type="button" class="btn btn-primary btn-lg w-100 py-3 mt-3 fw-bold shadow" id="btnConfirmPay"' + (requireOtp ? " disabled" : "") + ">" +
+      '<i class="bi bi-check-circle-fill me-2"></i> Tôi đã thanh toán' +
+      "</button>" +
+      "</div>" +
+      "</div>"
     );
 
-    var confirmBtn = $("#btnConfirmSandbox");
-    bindOtp(id, b.username, payToken);
+    function cpTick() {
+      var leftEl = $("#cpLeft");
+      if (!leftEl) return;
+      var left = deadline ? deadline - new Date() : 0;
+      leftEl.textContent = "Còn " + mmss(left);
+      if (deadline && left <= 0) {
+        show(stateBox("⌛", "Đơn đã hết hạn, ghế đã được nhả", "Đơn đặt vé " + code(b) + " đã hết thời gian giữ ghế.", '<a href="#/" class="btn btn-primary mt-3">Chọn suất khác</a>'));
+      }
+    }
+    cpTick();
+    every(cpTick, 1000);
+
+    var confirmBtn = $("#btnConfirmPay");
+    var busy = false;
+
+    function wireOtp() {
+      renderStepper(0);
+      bindOtp(id, b.username, payToken, function (val) {
+        if (confirmBtn) confirmBtn.disabled = !val;
+        if (val) renderStepper(2);
+      }, function () {
+        renderStepper(1);
+      });
+    }
+    if (requireOtp) wireOtp();
+
     if (confirmBtn) {
       confirmBtn.onclick = async function () {
-        var code = otpValue();
-        if (!code) {
-          $("#sandboxErr").innerHTML = '<div class="alert alert-warning py-2 small mt-3">Vui lòng bấm Gửi mã OTP rồi nhập mã nhận được qua email.</div>';
+        if (busy) return;
+        var otpCode = otpValue();
+        if (requireOtp && !otpCode) {
+          $("#confirmErr").innerHTML = '<div class="alert alert-warning py-2 small mb-0">Vui lòng bấm Gửi mã OTP rồi nhập đủ 6 chữ số.</div>';
           return;
         }
+        busy = true;
         confirmBtn.disabled = true;
         confirmBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Đang xác nhận...';
-        $("#sandboxErr").innerHTML = "";
+        $("#confirmErr").innerHTML = "";
         try {
-          var res = await call("booking", "POST", "/api/booking/" + id + "/pay", {
-            username: b.username,
-            paymentMethod: "BANK_TRANSFER",
-            otp: code
-          }, payToken);
+          var payload = { username: b.username, paymentMethod: "BANK_TRANSFER" };
+          if (otpCode) payload.otp = otpCode;
+          var res = await call("booking", "POST", "/api/booking/" + encodeURIComponent(id) + "/pay", payload, payToken);
           if (res.status === "PAID") {
             sessionStorage.setItem("soa.paid." + id, JSON.stringify({
               method: "BANK_TRANSFER",
               transactionId: res.payment && res.payment.transactionId,
               notification: res.notification
             }));
-            toast("Thanh toán thành công!", "ok");
-            location.hash = "#/ticket/" + id + "/new";
+            if (user) {
+              location.hash = "#/ticket/" + id + "/new";
+              return;
+            }
+            leave();
+            show(
+              '<div class="container py-4" style="max-width: 520px;">' +
+              '<div class="panel p-4 text-center">' +
+              '<div class="fs-1 mb-2">✅</div>' +
+              '<h1 class="h4 fw-bold text-success mb-2">Thanh toán thành công</h1>' +
+              '<p class="text-secondary small mb-3">Đơn <b>' + code(b) + "</b> (" + esc(b.seats.join(", ")) + ") đã được xác nhận. Màn hình máy tính của bạn sẽ tự động chuyển sang vé điện tử.</p>" +
+              '<a href="#/ticket/' + esc(id) + '" class="btn btn-primary px-4">Xem vé</a>' +
+              '<p class="text-secondary small mt-2 mb-0">Nếu bạn mở từ thiết bị khác chưa đăng nhập, hệ thống sẽ yêu cầu đăng nhập tài khoản đặt vé để xem vé.</p>' +
+              "</div></div>"
+            );
             return;
           }
-          $("#sandboxErr").innerHTML = '<div class="alert alert-warning py-2 small mt-3">Giao dịch chưa hoàn tất. Vui lòng thử lại.</div>';
-          confirmBtn.disabled = false;
-          confirmBtn.innerHTML = '<i class="bi bi-check-circle-fill me-2"></i> Xác nhận thanh toán thử';
+          $("#confirmErr").innerHTML = '<div class="alert alert-warning py-2 small mb-0">Giao dịch chưa hoàn tất. Vui lòng thử lại.</div>';
         } catch (e) {
-          var errMsg = /^OTP_/.test(e.code || "") ? e.message : "Hệ thống thanh toán đang bảo trì tạm thời. Đơn đặt vé của bạn vẫn được giữ an toàn. Vui lòng thử lại sau.";
-          $("#sandboxErr").innerHTML = '<div class="alert alert-danger py-2 small mt-3">⚠ ' + errMsg + '</div>';
-          confirmBtn.disabled = false;
-          confirmBtn.innerHTML = '<i class="bi bi-check-circle-fill me-2"></i> Xác nhận thanh toán thử';
+          if (e.code === "ALREADY_PAID") {
+            if (user) { location.hash = "#/ticket/" + id; return; }
+            show(stateBox("✅", "Đơn đã được thanh toán", "Đơn đặt vé " + code(b) + " đã được xác nhận trước đó.", '<a href="#/ticket/' + esc(id) + '" class="btn btn-primary mt-3">Xem vé</a>'));
+            return;
+          }
+          if (e.code === "BOOKING_CANCELLED") {
+            show(stateBox("⌛", "Đơn đã hết hạn hoặc đã bị hủy", "Đơn đặt vé " + code(b) + " không còn hiệu lực, ghế đã được nhả.", '<a href="#/" class="btn btn-primary mt-3">Chọn suất khác</a>'));
+            return;
+          }
+          if (e.code === "OTP_REQUIRED" && !requireOtp) {
+            requireOtp = true;
+            $("#cpOtpWrap").innerHTML = otpHtml();
+            wireOtp();
+            $("#confirmErr").innerHTML = '<div class="alert alert-info py-2 small mb-0">' + esc(e.message) + "</div>";
+            busy = false;
+            confirmBtn.innerHTML = '<i class="bi bi-check-circle-fill me-2"></i> Tôi đã thanh toán';
+            return;
+          }
+          var isPayErr = /PAYMENT_SERVICE_/.test(e.code || "");
+          var msg = isPayErr ? "Cổng thanh toán đang bận, ghế của bạn vẫn được giữ." : e.message;
+          $("#confirmErr").innerHTML = '<div class="alert alert-danger py-2 small mb-0">⚠ ' + esc(msg) +
+            (isPayErr ? ' <button type="button" class="btn btn-sm btn-outline-light ms-2" id="cpRetryBtn">Thử lại</button>' : "") + "</div>";
+          var rb = $("#cpRetryBtn");
+          if (rb) rb.onclick = function () { confirmBtn.click(); };
         }
+        busy = false;
+        confirmBtn.disabled = requireOtp && !otpValue();
+        confirmBtn.innerHTML = '<i class="bi bi-check-circle-fill me-2"></i> Tôi đã thanh toán';
       };
     }
   }
@@ -2445,12 +2580,19 @@
       '<div class="row g-3 mb-3">' +
       '<div class="col-md-6">' +
       '<label class="form-label small text-secondary" for="accUser">Tên đăng nhập</label>' +
-      '<input class="form-control bg-secondary-subtle border-secondary" id="accUser" value="' + esc(profile.username) + '" disabled readonly>' +
+      '<div class="input-group">' +
+      '<span class="input-group-text soa-locked-addon" aria-hidden="true"><i class="bi bi-lock-fill"></i></span>' +
+      '<input class="form-control soa-locked-input" id="accUser" value="' + esc(profile.username) + '" disabled readonly tabindex="-1">' +
+      "</div>" +
       '<div class="form-text small">Tên đăng nhập không thể thay đổi.</div>' +
       "</div>" +
       '<div class="col-md-6">' +
       '<label class="form-label small text-secondary" for="accRole">Vai trò</label>' +
-      '<input class="form-control bg-secondary-subtle border-secondary" id="accRole" value="' + esc(roleLabel) + '" disabled readonly>' +
+      '<div class="input-group">' +
+      '<span class="input-group-text soa-locked-addon" aria-hidden="true"><i class="bi bi-lock-fill"></i></span>' +
+      '<input class="form-control soa-locked-input" id="accRole" value="' + esc(roleLabel) + '" disabled readonly tabindex="-1">' +
+      "</div>" +
+      '<div class="form-text small">Vai trò được cố định theo tài khoản.</div>' +
       "</div>" +
       "</div>" +
 
@@ -2632,10 +2774,12 @@
       $: $, $$: $$, esc: esc, call: call, soft: soft, byId: byId,
       enrichMovies: enrichMovies, enrichMovie: enrichMovie,
       poster: poster, ageBadge: ageBadge, money: money,
+      renderMovieCard: renderMovieCard, openTrailer: openTrailer,
       when: when, ymd: ymd, dayLabel: dayLabel, upcoming: upcoming,
       duration: duration, shortDuration: shortDuration,
       stateBox: stateBox, errorBox: errorBox, bindRetry: bindRetry,
       back: back, show: show, current: current, every: every,
+      syncNavHeight: syncNavHeight,
       TOTAL_SEATS: TOTAL_SEATS, ICON_SEARCH: ICON_SEARCH
     };
   }
@@ -2652,14 +2796,22 @@
     window.scrollTo(0, 0);
 
     if (!p[1] || p[1] === "index") return home();
+    if (p[1] === "now-showing" && window.SOA_PAGES && window.SOA_PAGES.nowShowing) return window.SOA_PAGES.nowShowing(pageContext());
     if (p[1] === "schedule" && window.SOA_PAGES && window.SOA_PAGES.schedule) return window.SOA_PAGES.schedule(pageContext());
-    if (p[1] === "regulations" && window.SOA_PAGES && window.SOA_PAGES.regulations) return window.SOA_PAGES.regulations(pageContext());
-    if (p[1] === "privacy" && window.SOA_PAGES && window.SOA_PAGES.privacy) return window.SOA_PAGES.privacy(pageContext());
-    if (p[1] === "terms" && window.SOA_PAGES && window.SOA_PAGES.terms) return window.SOA_PAGES.terms(pageContext());
+    if (p[1] === "regulations" && window.SOA_PAGES && window.SOA_PAGES.regulations) return window.SOA_PAGES.regulations(pageContext(), p[2] || "");
+    if (p[1] === "privacy" && window.SOA_PAGES && window.SOA_PAGES.privacy) return window.SOA_PAGES.privacy(pageContext(), p[2] || "");
+    if (p[1] === "terms" && window.SOA_PAGES && window.SOA_PAGES.terms) return window.SOA_PAGES.terms(pageContext(), p[2] || "");
     if (p[1] === "movie" && p[2]) return movie(p[2]);
     if (p[1] === "book" && p[3]) return book(p[2], p[3]);
     if (p[1] === "pay" && p[2]) return pay(p[2]);
-    if (p[1] === "sandbox-pay" && p[2]) return sandboxPay(p[2]);
+    if (p[1] === "confirm-pay" && p[2]) return confirmPay(p[2]);
+    if (p[1] === "sandbox-pay" && p[2]) {
+      var qPart = h.indexOf("?") >= 0 ? h.slice(h.indexOf("?")) : "";
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState(null, "", "#/confirm-pay/" + p[2] + qPart);
+      }
+      return confirmPay(p[2]);
+    }
     if (p[1] === "vnpay-return" && p[2]) return vnpayReturn(p[2], p[3]);
     if (p[1] === "ticket" && p[2]) return ticket(p[2], p[3] === "new");
     if (p[1] === "result" || p[1] === "my") {
