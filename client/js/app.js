@@ -1232,7 +1232,7 @@
 
       '<div class="hall">' +
       '<div class="hall-in">' +
-      '<div class="screen-box"><div class="screen-curve"></div><span class="screen-label">MÀN HÌNH</span></div>' +
+      '<div class="hall-screen"><div class="screen-line"></div><span>MÀN HÌNH</span></div>' +
       hall +
       "</div>" +
       "</div>" +
