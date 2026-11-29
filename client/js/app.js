@@ -1724,7 +1724,7 @@
         if (e.code === "BOOKING_CANCELLED") { recheck(); return; }
         var userMsg = (e.message && e.message.indexOf("500") < 0 && e.message.indexOf("5005") < 0 && e.message.indexOf("ECONN") < 0)
           ? e.message
-          : "Hệ thống thanh toán đang bảo trì tạm thời. Đơn đặt vé và chỗ ngồi của quý khách vẫn được giữ an toàn. Vui lòng thử lại sau ít phút hoặc chọn thanh toán tại quầy.";
+          : "Hệ thống thanh toán đang bảo trì tạm thời. Đơn đặt vé và chỗ ngồi của quý khách vẫn được giữ an toàn. Vui lòng thử lại sau ít phút hoặc chọn phương thức thanh toán khác.";
         $("#err").innerHTML = '<div class="alert alert-danger small mb-3">⚠ ' + esc(userMsg) + "</div>";
       }
       busy = false;
