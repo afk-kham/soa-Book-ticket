@@ -4,6 +4,10 @@
    hiệu ứng mờ backdrop, card hover nâng, vé điện tử răng cưa có mã vạch.
 ============================================================================= */
 
+:root {
+  --soa-nav-h: 62px;
+}
+
 :root,
 [data-bs-theme="dark"] {
   --cinema-bg: #0a0c13;
@@ -2303,8 +2307,19 @@ main#view {
   transition: color 0.15s ease;
   text-decoration: none;
 }
-.footer-links a:hover {
+.footer-links a:hover,
+.footer-links a.active,
+.footer-links a[aria-current="page"] {
   color: var(--cinema-gold);
+}
+.footer-links a.active,
+.footer-links a[aria-current="page"] {
+  font-weight: 600;
+}
+.footer-social-btn.is-static {
+  pointer-events: none;
+  cursor: default;
+  opacity: 0.75;
 }
 .footer-socials {
   display: flex;
@@ -2614,14 +2629,14 @@ html, body {
   .soa-info-value, .t-cell .t-val {
     color: #0f172a !important;
   }
+  .reg-mobile-bar, .reg-float-top {
+    display: none !important;
+  }
   .reg-layout {
     display: block !important;
   }
   .reg-desktop-list {
     display: flex !important;
-  }
-  .reg-accordion {
-    display: none !important;
   }
   .reg-card {
     border: 1px solid #cbd5e1 !important;
@@ -2633,9 +2648,9 @@ html, body {
 }
 
 /* =============================================================================
-   12. TRANG QUY CHẾ (#/regulations) & LỊCH CHIẾU (#/schedule)
+   12. TRANG QUY CHẾ (#/regulations), LỊCH CHIẾU (#/schedule) & PHIM ĐANG CHIẾU
 ============================================================================= */
-.reg-hero, .reg-card, .reg-toc-box, .sched-card {
+.reg-hero, .reg-card, .reg-toc-box, .sched-card, .ns-list-card {
   background: var(--cinema-surface-1);
   border: 1px solid var(--cinema-border);
   border-radius: var(--cinema-radius);
@@ -2645,12 +2660,27 @@ html, body {
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
   gap: 24px;
-  align-items: start;
+  align-items: stretch;
+}
+.reg-sidebar {
+  min-width: 0;
 }
 .reg-toc-box {
   position: sticky;
-  top: 84px;
+  top: calc(var(--soa-nav-h, 62px) + 1rem);
+  max-height: calc(100dvh - var(--soa-nav-h, 62px) - 1.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--cinema-border-light) transparent;
   padding: 16px;
+}
+.reg-toc-box::-webkit-scrollbar {
+  width: 5px;
+}
+.reg-toc-box::-webkit-scrollbar-thumb {
+  background: var(--cinema-border-light);
+  border-radius: 999px;
 }
 .reg-toc-head {
   font-weight: 700;
@@ -2674,16 +2704,124 @@ html, body {
   font-size: 0.88rem;
   color: var(--cinema-text-muted);
   text-decoration: none;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  width: 100%;
   transition: background 0.15s ease, color 0.15s ease;
 }
 .reg-toc-link:hover,
-.reg-toc-link.active {
+.reg-toc-link.active,
+.reg-toc-link[aria-current="location"] {
   background: var(--cinema-surface-2);
   color: var(--cinema-gold);
   font-weight: 600;
 }
 .reg-card {
-  scroll-margin-top: 88px;
+  scroll-margin-top: calc(var(--soa-nav-h, 62px) + 1rem);
+}
+.reg-mobile-bar {
+  position: sticky;
+  top: var(--soa-nav-h, 62px);
+  z-index: 1015;
+  background: var(--cinema-surface-1);
+  border: 1px solid var(--cinema-border);
+  border-radius: 12px;
+  margin-bottom: 16px;
+  overflow: hidden;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+}
+.reg-mobile-bar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+}
+.reg-mobile-current {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--cinema-gold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.reg-progress-track {
+  height: 3px;
+  width: 100%;
+  background: var(--cinema-surface-2);
+}
+.reg-progress-bar {
+  height: 100%;
+  width: 0%;
+  background: var(--cinema-gold);
+  transition: width 0.12s linear;
+}
+.reg-float-top {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 1020;
+  border-radius: 999px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.reg-float-top.visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .reg-progress-bar,
+  .reg-float-top,
+  .reg-toc-link {
+    transition: none !important;
+  }
+}
+
+.ns-list-card {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  padding: 18px 20px;
+}
+.ns-list-body {
+  min-width: 0;
+  flex: 1;
+}
+.ns-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.ns-age-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+@media (max-width: 575.98px) {
+  .ns-list-card {
+    flex-direction: column;
+    padding: 16px;
+  }
+}
+
+.soa-locked-input,
+.soa-locked-addon {
+  background: var(--cinema-surface-2) !important;
+  color: var(--cinema-text-muted) !important;
+  border-color: var(--cinema-border) !important;
+  border-style: dashed !important;
+  opacity: 0.72;
+  cursor: not-allowed !important;
+  pointer-events: none;
+  user-select: none;
 }
 .reg-card-title {
   font-size: 1.1rem;

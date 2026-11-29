@@ -189,8 +189,14 @@
   function code(b) {
     return "SOA" + ("00000" + b.id).slice(-6);
   }
+  var LEGACY_METHODS = {
+    BANK_TRANSFER: { value: "BANK_TRANSFER", label: "Thanh toán qua QR", logo: "QR" },
+    MOMO: { value: "MOMO", label: "Ví MoMo", logo: "MoMo" },
+    VNPAY: { value: "VNPAY", label: "VNPAY-QR", logo: "VNPAY" },
+    CASH: { value: "CASH", label: "Tiền mặt", logo: "CASH" }
+  };
   function methodOf(v) {
-    return METHODS.filter(function (p) { return p.value === v; })[0];
+    return METHODS.filter(function (p) { return p.value === v; })[0] || LEGACY_METHODS[v];
   }
 
   /* ---------- Poster & Backdrop ---------- */
@@ -605,15 +611,28 @@
     }
   }
 
-  /* ---------- Thanh điều hướng Topbar ---------- */
+  function syncNavHeight() {
+    var tb = $(".topbar");
+    if (tb) {
+      document.documentElement.style.setProperty("--soa-nav-h", Math.round(tb.getBoundingClientRect().height) + "px");
+    }
+  }
+  window.addEventListener("resize", syncNavHeight, { passive: true });
+  if (typeof ResizeObserver !== "undefined" && $(".topbar")) {
+    new ResizeObserver(syncNavHeight).observe($(".topbar"));
+  }
+
+  /* ---------- Thanh điều hướng Topbar & Footer ---------- */
   function nav() {
-    var h = location.hash || "#/";
-    var mine = /^#\/(my|ticket|pay|result|account)/.test(h);
-    var sched = /^#\/schedule/.test(h);
-    var reg = /^#\/(regulations|privacy|terms)/.test(h);
-    var auth = /^#\/(login|register)/.test(h);
+    var h = (location.hash || "#/").split("?")[0];
+    var mine = /^#\/(my|ticket|pay|result|account)(\/|$)/.test(h);
+    var sched = /^#\/schedule(\/|$)/.test(h);
+    var showing = /^#\/(now-showing|movie|book)(\/|$)/.test(h);
+    var reg = /^#\/regulations(\/|$)/.test(h);
+    var priv = /^#\/privacy(\/|$)/.test(h);
+    var terms = /^#\/terms(\/|$)/.test(h);
     var links = [
-      ["#/", "Phim", !mine && !sched && !reg && !auth],
+      ["#/now-showing", "Phim", showing],
       ["#/schedule", "Lịch chiếu", sched],
       ["#/my", "Vé của tôi", mine]
     ];
@@ -626,8 +645,22 @@
       "</button>";
 
     $("#mainnav").innerHTML = links.map(function (l) {
-      return '<a href="' + l[0] + '" class="' + (l[2] ? "active" : "") + '">' + l[1] + "</a>";
+      return '<a href="' + l[0] + '" class="' + (l[2] ? "active" : "") + '"' + (l[2] ? ' aria-current="page"' : "") + ">" + l[1] + "</a>";
     }).join("");
+
+    $$(".cinema-footer a[href^='#/']").forEach(function (a) {
+      var target = a.getAttribute("href");
+      var isCur =
+        (target === "#/now-showing" && showing) ||
+        (target === "#/schedule" && sched) ||
+        (target === "#/my" && mine) ||
+        (target === "#/regulations" && reg) ||
+        (target === "#/privacy" && priv) ||
+        (target === "#/terms" && terms);
+      a.classList.toggle("active", isCur);
+      if (isCur) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    });
 
     $("#account").innerHTML = '<div class="d-flex align-items-center gap-2">' + themeBtn + (user
       ? '<div class="dropdown">' +
@@ -652,8 +685,10 @@
         var next = getTheme() === "light" ? "dark" : "light";
         localStorage.setItem("soa.theme", next);
         applyTheme(next);
+        syncNavHeight();
       };
     }
+    syncNavHeight();
 
     var lo = $("#logout");
     if (lo) {
@@ -665,6 +700,35 @@
         nav();
       };
     }
+  }
+
+  function renderMovieCard(m, opts) {
+    opts = opts || {};
+    var showtimeText = opts.showtimeText || "";
+    var showtimeClass = opts.showtimeClass || "none";
+    return '<a class="mcard" href="#/movie/' + m.id + '">' +
+      '<div class="mcard-poster-wrap">' +
+      poster(m) +
+      '<div class="mcard-hover-overlay">' +
+      (m.youtubeId ? '<button type="button" class="btn btn-outline-light btn-sm rounded-pill px-3 mcard-trailer-btn" data-trailer-id="' + esc(m.youtubeId) + '" data-trailer-title="' + esc(m.title) + '"><i class="bi bi-play-circle-fill text-danger me-1"></i>Xem trailer</button>' : "") +
+      '<span class="btn btn-primary btn-sm rounded-pill px-3 shadow">Chi tiết & Đặt vé</span>' +
+      '</div>' +
+      '</div>' +
+      '<div class="mcard-info">' +
+      '<h3 class="mcard-title" title="' + esc(m.title) + '">' + esc(m.title) + '</h3>' +
+      '<div class="mcard-sub">' +
+      '<span>' + esc(m.genre) + '</span> · <span>' + shortDuration(m.duration) + '</span>' +
+      '</div>' +
+      '<div class="mcard-showtimes ' + showtimeClass + '">' +
+      '<span class="showtime-dot"></span>' +
+      '<span class="showtime-text">' + esc(showtimeText) + '</span>' +
+      '</div>' +
+      (opts.extraSub ? '<div class="small text-secondary mt-1">' + esc(opts.extraSub) + '</div>' : "") +
+      '<div class="mcard-footer">' +
+      '<span class="btn btn-primary btn-sm w-100 mcard-btn">Đặt vé</span>' +
+      '</div>' +
+      '</div>' +
+      '</a>';
   }
 
   /* =============================================================================
@@ -751,7 +815,7 @@
         '<div class="slide-actions d-flex flex-wrap gap-3">' +
         '<a class="btn btn-primary btn-lg px-4" href="#/movie/' + m.id + '"><i class="bi bi-lightning-charge-fill me-1"></i> Đặt vé ngay</a>' +
         trailerBtn +
-        '<a class="btn btn-ghost btn-lg" href="#movies" data-scroll-movies>Tất cả phim</a>' +
+        '<a class="btn btn-ghost btn-lg" href="#/now-showing">Xem tất cả phim</a>' +
         "</div>" +
         "</div>" +
         '<div class="slide-poster-wrap d-none d-md-block">' +
@@ -848,31 +912,9 @@
       }
 
       gridEl.innerHTML = '<div class="grid movies-grid">' + list.map(function (m) {
-        var showtimeText = !sts ? "Đang cập nhật" : today[m.id] ? "● " + today[m.id] + " suất hôm nay" : count[m.id] ? "● " + count[m.id] + " suất sắp tới" : "● Sắp chiếu";
+        var showtimeText = !sts ? "Đang cập nhật" : today[m.id] ? today[m.id] + " suất hôm nay" : count[m.id] ? count[m.id] + " suất sắp tới" : "Sắp chiếu";
         var showtimeClass = !sts ? "none" : today[m.id] ? "today" : count[m.id] ? "soon" : "none";
-
-        return '<a class="mcard" href="#/movie/' + m.id + '">' +
-          '<div class="mcard-poster-wrap">' +
-          poster(m) +
-          '<div class="mcard-hover-overlay">' +
-          (m.youtubeId ? '<button type="button" class="btn btn-outline-light btn-sm rounded-pill px-3 mcard-trailer-btn" data-trailer-id="' + esc(m.youtubeId) + '" data-trailer-title="' + esc(m.title) + '"><i class="bi bi-play-circle-fill text-danger me-1"></i>Xem trailer</button>' : "") +
-          '<span class="btn btn-primary btn-sm rounded-pill px-3 shadow">Chi tiết & Đặt vé</span>' +
-          '</div>' +
-          '</div>' +
-          '<div class="mcard-info">' +
-          '<h3 class="mcard-title" title="' + esc(m.title) + '">' + esc(m.title) + '</h3>' +
-          '<div class="mcard-sub">' +
-          '<span>' + esc(m.genre) + '</span> · <span>' + shortDuration(m.duration) + '</span>' +
-          '</div>' +
-          '<div class="mcard-showtimes ' + showtimeClass + '">' +
-          '<span class="showtime-dot"></span>' +
-          '<span class="showtime-text">' + showtimeText.replace("● ", "") + '</span>' +
-          '</div>' +
-          '<div class="mcard-footer">' +
-          '<span class="btn btn-primary btn-sm w-100 mcard-btn">Đặt vé</span>' +
-          '</div>' +
-          '</div>' +
-          '</a>';
+        return renderMovieCard(m, { showtimeText: showtimeText, showtimeClass: showtimeClass });
       }).join("") + '</div>';
 
       $$(".mcard-trailer-btn").forEach(function (btn) {
@@ -1513,34 +1555,19 @@
     var b = o.b, deadline = toDate(b.expiresAt);
     var priceNotice = sessionStorage.getItem("soa.priceNotice");
     if (priceNotice) sessionStorage.removeItem("soa.priceNotice");
-    var method = sessionStorage.getItem("soa.method") || METHODS[0].value;
+    var method = "BANK_TRANSFER";
     var qrMode = "BANK"; // "BANK" hoặc "SANDBOX"
     var busy = false;
-    if (!methodOf(method)) method = METHODS[0].value;
 
     show(
       back("#/my", "Vé của tôi") + steps(2) +
       '<div class="book pay booking-layout">' +
       '<div class="panel">' +
-      '<div class="panel-head d-flex justify-content-between align-items-center">' +
-      '<div><b class="fs-5">Phương thức thanh toán</b></div>' +
+      '<div class="panel-head d-flex justify-content-between align-items-center mb-3">' +
+      '<div><b class="fs-5">Thanh toán qua mã QR</b></div>' +
+      '<span class="method-badge BANK_TRANSFER">VietQR · MoMo · VNPAY</span>' +
       "</div>" +
-
-      '<div class="methods-group my-3" id="methods">' +
-      METHODS.map(function (p) {
-        return '<label class="method-card d-flex align-items-center justify-content-between p-3 mb-2 rounded border border-secondary">' +
-          '<div class="d-flex align-items-center gap-3">' +
-          '<input type="radio" name="method" class="form-check-input" value="' + p.value + '"' + (p.value === method ? " checked" : "") + ">" +
-          '<div>' +
-          '<b class="d-block">' + esc(p.label) + "</b>" +
-          '<small class="text-secondary">' + esc(p.hint) + "</small>" +
-          "</div>" +
-          "</div>" +
-          '<span class="method-badge ' + p.value + '">' + esc(p.logo) + "</span>" +
-          "</label>";
-      }).join("") +
-      "</div>" +
-
+      '<div class="alert alert-info py-2 px-3 small mb-3"><i class="bi bi-qr-code-scan me-2"></i>Quý khách vui lòng quét mã QR dưới đây bằng ứng dụng ngân hàng hoặc ví điện tử (MoMo, VNPAY-QR) để thanh toán, sau đó bấm <b>Tôi đã thanh toán</b>.</div>' +
       '<div id="pay-box"></div>' +
       "</div>" +
 
@@ -1598,20 +1625,16 @@
 
       var stepsTxt = qrMode === "SANDBOX"
         ? ["Dùng <b>Camera điện thoại</b> quét mã QR bên cạnh.", "Trình duyệt trên điện thoại sẽ mở trang xác nhận thanh toán mô phỏng.", "Bấm nút <b>Xác nhận thanh toán thử</b> để hoàn tất ngay lập tức!"]
-        : method === "BANK_TRANSFER"
-          ? ["Mở ứng dụng ngân hàng, chọn <b>Quét mã QR</b>.", "Kiểm tra đúng số tiền và nội dung <b>" + ref + "</b> (đã điền sẵn).", "Xác nhận chuyển tiền, sau đó bấm <b>Tôi đã thanh toán</b>."]
-          : method === "MOMO"
-            ? ["Mở ứng dụng <b>MoMo</b>, chọn biểu tượng <b>Quét mã</b>.", "Quét mã QR bên cạnh và kiểm tra đúng số tiền.", "Xác nhận thanh toán, sau đó bấm <b>Tôi đã thanh toán</b>."]
-            : ["Mở app ngân hàng hoặc ví hỗ trợ <b>VNPAY-QR</b>.", "Quét mã QR bên cạnh và kiểm tra đúng số tiền.", "Xác nhận thanh toán, sau đó bấm <b>Tôi đã thanh toán</b>."];
+        : ["Mở ứng dụng ngân hàng, ví <b>MoMo</b> hoặc <b>VNPAY-QR</b>, chọn <b>Quét mã QR</b>.", "Kiểm tra đúng số tiền và nội dung <b>" + ref + "</b> (đã điền sẵn).", "Xác nhận chuyển tiền, sau đó nhập OTP (nếu có) và bấm <b>Tôi đã thanh toán</b>."];
 
-      var qrLabel = qrMode === "SANDBOX" ? "QR Thử nghiệm trên di động" : ("Mã QR thanh toán " + p.label);
-      var qrCap = qrMode === "SANDBOX" ? "Quét thử bằng điện thoại" : (esc(p.logo) + " · " + money(amount));
+      var qrLabel = qrMode === "SANDBOX" ? "QR Thử nghiệm trên di động" : "Mã QR thanh toán";
+      var qrCap = qrMode === "SANDBOX" ? "Quét thử bằng điện thoại" : ("VietQR / MoMo / VNPAY · " + money(amount));
 
       $("#pay-box").innerHTML =
-        '<div class="paybox ' + method + ' p-3 rounded border border-secondary mt-3">' +
+        '<div class="paybox ' + method + ' p-3 rounded border border-secondary mt-2">' +
         '<div class="d-flex justify-content-center mb-3">' +
         '<div class="qr-mode-tabs">' +
-        '<button type="button" class="qr-mode-btn ' + (qrMode === "BANK" ? "active" : "") + '" id="btnQrBank">Mã thanh toán ' + esc(p.logo) + '</button>' +
+        '<button type="button" class="qr-mode-btn ' + (qrMode === "BANK" ? "active" : "") + '" id="btnQrBank">Mã thanh toán QR</button>' +
         '<button type="button" class="qr-mode-btn ' + (qrMode === "SANDBOX" ? "active" : "") + '" id="btnQrSandbox"><i class="bi bi-phone me-1"></i>Quét thử bằng điện thoại</button>' +
         '</div>' +
         '</div>' +
@@ -1677,24 +1700,12 @@
       busy = false;
     }
 
-    $$("#methods input").forEach(function (r) {
-      r.onchange = function () {
-        method = r.value;
-        sessionStorage.setItem("soa.method", method);
-        $("#paid").innerHTML = payLabel();
-        syncOtp();
-        box();
-      };
-    });
-
     function syncOtp() {
-      $("#otp-wrap").style.display = method === "VNPAY" ? "none" : "";
+      $("#otp-wrap").style.display = "";
     }
 
     function payLabel() {
-      return method === "VNPAY"
-        ? '<i class="bi bi-credit-card me-1"></i> Thanh toán qua VNPAY (Sandbox)'
-        : '<i class="bi bi-check2-circle me-1"></i> Tôi đã thanh toán';
+      return '<i class="bi bi-check2-circle me-1"></i> Tôi đã thanh toán';
     }
 
     $("#paid").onclick = async function () {
@@ -1706,13 +1717,6 @@
       $("#err").innerHTML = "";
 
       try {
-        if (method === "VNPAY") {
-          // Chuyển sang cổng VNPAY Sandbox; kết quả quay về #/vnpay-return/<id>/ok|fail
-          // Gửi kèm hạn giữ ghế để link VNPAY hết hạn trước khi Booking hủy đơn
-          var v = await call("payment", "POST", "/api/payment/vnpay/create", { bookingId: b.id, amount: b.totalPrice, expiresAt: b.expiresAt });
-          location.href = v.paymentUrl;
-          return;
-        }
         var code = otpValue();
         var payBody = { username: user.username, paymentMethod: method };
         if (code) payBody.otp = code;
@@ -1726,13 +1730,13 @@
           location.hash = "#/ticket/" + id + "/new";
           return;
         }
-        $("#err").innerHTML = '<div class="alert alert-warning small mb-3">⚠ Giao dịch chưa được ghi nhận. Ghế vẫn được giữ — vui lòng thử lại hoặc chọn phương thức khác.</div>';
+        $("#err").innerHTML = '<div class="alert alert-warning small mb-3">⚠ Giao dịch chưa được ghi nhận. Ghế vẫn được giữ — vui lòng thử lại sau ít phút.</div>';
       } catch (e) {
         if (e.code === "ALREADY_PAID") { location.hash = "#/ticket/" + id; return; }
         if (e.code === "BOOKING_CANCELLED") { recheck(); return; }
         var userMsg = (e.message && e.message.indexOf("500") < 0 && e.message.indexOf("5005") < 0 && e.message.indexOf("ECONN") < 0)
           ? e.message
-          : "Hệ thống thanh toán đang bảo trì tạm thời. Đơn đặt vé và chỗ ngồi của quý khách vẫn được giữ an toàn. Vui lòng thử lại sau ít phút hoặc chọn thanh toán tại quầy.";
+          : "Hệ thống thanh toán đang bảo trì tạm thời. Đơn đặt vé và chỗ ngồi của quý khách vẫn được giữ an toàn. Vui lòng thử lại sau ít phút.";
         $("#err").innerHTML = '<div class="alert alert-danger small mb-3">⚠ ' + esc(userMsg) + "</div>";
       }
       busy = false;
@@ -2445,12 +2449,19 @@
       '<div class="row g-3 mb-3">' +
       '<div class="col-md-6">' +
       '<label class="form-label small text-secondary" for="accUser">Tên đăng nhập</label>' +
-      '<input class="form-control bg-secondary-subtle border-secondary" id="accUser" value="' + esc(profile.username) + '" disabled readonly>' +
+      '<div class="input-group">' +
+      '<span class="input-group-text soa-locked-addon" aria-hidden="true"><i class="bi bi-lock-fill"></i></span>' +
+      '<input class="form-control soa-locked-input" id="accUser" value="' + esc(profile.username) + '" disabled readonly tabindex="-1">' +
+      "</div>" +
       '<div class="form-text small">Tên đăng nhập không thể thay đổi.</div>' +
       "</div>" +
       '<div class="col-md-6">' +
       '<label class="form-label small text-secondary" for="accRole">Vai trò</label>' +
-      '<input class="form-control bg-secondary-subtle border-secondary" id="accRole" value="' + esc(roleLabel) + '" disabled readonly>' +
+      '<div class="input-group">' +
+      '<span class="input-group-text soa-locked-addon" aria-hidden="true"><i class="bi bi-lock-fill"></i></span>' +
+      '<input class="form-control soa-locked-input" id="accRole" value="' + esc(roleLabel) + '" disabled readonly tabindex="-1">' +
+      "</div>" +
+      '<div class="form-text small">Vai trò được cố định theo tài khoản.</div>' +
       "</div>" +
       "</div>" +
 
@@ -2632,10 +2643,12 @@
       $: $, $$: $$, esc: esc, call: call, soft: soft, byId: byId,
       enrichMovies: enrichMovies, enrichMovie: enrichMovie,
       poster: poster, ageBadge: ageBadge, money: money,
+      renderMovieCard: renderMovieCard, openTrailer: openTrailer,
       when: when, ymd: ymd, dayLabel: dayLabel, upcoming: upcoming,
       duration: duration, shortDuration: shortDuration,
       stateBox: stateBox, errorBox: errorBox, bindRetry: bindRetry,
       back: back, show: show, current: current, every: every,
+      syncNavHeight: syncNavHeight,
       TOTAL_SEATS: TOTAL_SEATS, ICON_SEARCH: ICON_SEARCH
     };
   }
@@ -2652,10 +2665,11 @@
     window.scrollTo(0, 0);
 
     if (!p[1] || p[1] === "index") return home();
+    if (p[1] === "now-showing" && window.SOA_PAGES && window.SOA_PAGES.nowShowing) return window.SOA_PAGES.nowShowing(pageContext());
     if (p[1] === "schedule" && window.SOA_PAGES && window.SOA_PAGES.schedule) return window.SOA_PAGES.schedule(pageContext());
-    if (p[1] === "regulations" && window.SOA_PAGES && window.SOA_PAGES.regulations) return window.SOA_PAGES.regulations(pageContext());
-    if (p[1] === "privacy" && window.SOA_PAGES && window.SOA_PAGES.privacy) return window.SOA_PAGES.privacy(pageContext());
-    if (p[1] === "terms" && window.SOA_PAGES && window.SOA_PAGES.terms) return window.SOA_PAGES.terms(pageContext());
+    if (p[1] === "regulations" && window.SOA_PAGES && window.SOA_PAGES.regulations) return window.SOA_PAGES.regulations(pageContext(), p[2] || "");
+    if (p[1] === "privacy" && window.SOA_PAGES && window.SOA_PAGES.privacy) return window.SOA_PAGES.privacy(pageContext(), p[2] || "");
+    if (p[1] === "terms" && window.SOA_PAGES && window.SOA_PAGES.terms) return window.SOA_PAGES.terms(pageContext(), p[2] || "");
     if (p[1] === "movie" && p[2]) return movie(p[2]);
     if (p[1] === "book" && p[3]) return book(p[2], p[3]);
     if (p[1] === "pay" && p[2]) return pay(p[2]);

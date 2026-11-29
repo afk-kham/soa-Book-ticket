@@ -19,9 +19,7 @@
   // Ảnh poster: trường "poster" của phim là URL, hoặc tên file trong thư mục này (thiếu .jpg/.png thì thử bản .svg cùng tên).
   window.POSTER_DIR = "img/posters/";
   window.PAYMENT_METHODS = [
-    { value: "BANK_TRANSFER", label: "Chuyển khoản ngân hàng", hint: "Quét mã VietQR bằng app ngân hàng bất kỳ", logo: "VietQR" },
-    { value: "MOMO", label: "Ví MoMo", hint: "Quét mã bằng ứng dụng MoMo", logo: "MoMo" },
-    { value: "VNPAY", label: "VNPAY-QR", hint: "Quét mã bằng app ngân hàng hoặc ví VNPAY", logo: "VNPAY" }
+    { value: "BANK_TRANSFER", label: "Thanh toán qua QR", hint: "Quét một mã QR duy nhất bằng ứng dụng ngân hàng (VietQR) hoặc ví MoMo, VNPAY-QR", logo: "QR" }
   ];
   // Tài khoản nhận chuyển khoản (mã VietQR sinh từ đây). ĐÂY LÀ TÀI KHOẢN MẪU — thay bằng tài khoản thật của rạp khi triển khai.
   // bin: mã ngân hàng theo NAPAS (970436 = Vietcombank, 970422 = MB, 970407 = Techcombank, 970415 = VietinBank...).
