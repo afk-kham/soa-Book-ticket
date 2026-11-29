@@ -102,7 +102,7 @@ async function load() {
           var m = movies[r.movieId] || { title: "Phim #" + r.movieId };
           return '<span class="cell-movie">' + Admin.poster(m) +
             "<div><b>" + esc(m.title) + "</b><br><small class='text-secondary'>" +
-            (shows[r.showtimeId] ? esc(shows[r.showtimeId].cinema) + " · P" + esc(shows[r.showtimeId].room) : "") + "</small></div></span>";
+            (shows[r.showtimeId] ? esc(shows[r.showtimeId].cinema) + " · " + esc(shows[r.showtimeId].room) : "") + "</small></div></span>";
         }
       },
       {
