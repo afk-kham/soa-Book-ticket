@@ -34,7 +34,7 @@ def test_schema_is_idempotent_and_has_contract_columns(isolated_db):
     conn.close()
     assert columns == [
         "id", "movie_id", "showtime_id", "username", "seats", "total_price", "status", "created_at",
-        "movie_title", "movie_genre", "unit_price", "cinema", "room", "show_time",
+        "movie_title", "movie_genre", "unit_price", "cinema", "room", "show_time", "pay_lock_until",
     ]
     assert {"idx_bookings_showtime_status", "idx_bookings_username"} <= indexes
 
@@ -76,7 +76,7 @@ def test_seed_keeps_shared_ids_and_values_and_never_overwrites(isolated_db):
 
 def test_new_order_id_starts_after_seed(seeded_client, order):
     seeded_client.get("/api/booking")
-    assert seeded_client.post("/api/booking", json=order(seats=["Z1"])).json()["data"]["id"] == 4
+    assert seeded_client.post("/api/booking", json=order(seats=["A5"])).json()["data"]["id"] == 4
 
 
 def test_sql_files_contain_no_destructive_statement():

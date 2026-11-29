@@ -390,10 +390,10 @@ def test_pay_by_someone_else_is_403(client, upstreams, order):
     assert upstreams.service_calls("payment") == []
 
 
-def test_pay_owner_check_is_case_sensitive_like_old_code(client, order):
+def test_pay_owner_check_is_case_insensitive(client, order):
     booking = hold(client, order)
     r = client.post(f"/api/booking/{booking['id']}/pay", json={"username": "USER1", "paymentMethod": "MOMO"})
-    assert is_error(r, 403, "FORBIDDEN")
+    assert r.status_code == 200 and r.json()["data"]["status"] == "PAID"
 
 
 def test_pay_paid_order_is_409_already_paid(client, order):
@@ -499,6 +499,11 @@ def test_payment_received_after_seats_were_resold_stays_cancelled_and_skips_noti
     def expire_and_resell(body):
         upstreams.on_payment = None
         age_booking(booking["id"], 11)
+        # Giả lập pay_lock_until cũng đã hết hạn khi Payment phản hồi chậm quá lâu
+        conn = sqlite3.connect(config.DB_PATH)
+        conn.execute("UPDATE bookings SET pay_lock_until = NULL WHERE id = ?", (booking["id"],))
+        conn.commit()
+        conn.close()
         assert client.post("/api/booking", json=order(username="user2", seats=["A1"])).status_code == 201
         upstreams.calls.clear()
 
@@ -543,7 +548,7 @@ def test_cancel_releases_seats(client, upstreams, order):
     assert data["payment"] is None
     assert data["notification"] == "SKIPPED"
     assert seats_of(client) == []
-    assert len(upstreams.calls) == calls_before  # hủy không gọi service nào
+    assert len(upstreams.calls) == calls_before + 1  # chỉ gọi GET /api/payment để đối soát trước khi hủy
 
 
 def test_cancel_twice_returns_current_state(client, order):
@@ -643,7 +648,7 @@ def test_update_unknown_order_is_404(client):
         ({"username": "user1"}, 'seats là bắt buộc, ví dụ ["A1","A2"]'),
         ({"username": "user1", "seats": []}, "Mỗi đơn đặt từ 1 đến 10 ghế"),
         ({"username": "user1", "seats": ["A1", "a1"]}, "Danh sách ghế bị trùng"),
-        ({"username": "user1", "seats": ["ZZ"]}, "Mã ghế không hợp lệ (ví dụ A1, B12)"),
+        ({"username": "user1", "seats": ["ZZ"]}, "Mã ghế không hợp lệ (chỉ nhận A1–F10, không có số 0 ở đầu)"),
     ],
 )
 def test_update_validation(client, order, body, message):
@@ -673,11 +678,11 @@ def test_delete_removes_order_and_frees_seats(client, upstreams, order):
     assert len(upstreams.calls) == calls_before
 
 
-def test_delete_paid_order_is_allowed(client, order):
+def test_delete_paid_order_is_blocked_without_admin_jwt(client, order):
     booking = client.post("/api/booking", json=order()).json()["data"]
     r = client.delete(f"/api/booking/{booking['id']}?username=user1")
-    assert r.json()["data"]["status"] == "PAID"
-    assert rows() == []
+    assert is_error(r, 409, "PAID_NOT_DELETABLE")
+    assert len(rows()) == 1
 
 
 def test_deleted_id_is_never_reused(client, order):

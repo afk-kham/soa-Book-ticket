@@ -86,13 +86,13 @@ Mật khẩu băm BCrypt; `passwordHash` **không bao giờ** xuất hiện tron
 | Method | Đường dẫn | Mô tả |
 |---|---|---|
 | POST | `/api/booking` | Đặt vé (xem dưới) → 201 |
-| POST | `/api/booking/{id}/pay` | Thanh toán đơn đang giữ ghế `{username, paymentMethod}` → 200. Thất bại / Payment tạm sập: đơn **vẫn PENDING** để thử lại. Đơn đã trả → 409 `ALREADY_PAID`; đã hủy/hết hạn → 409 `BOOKING_CANCELLED`; không phải chủ đơn → 403 `FORBIDDEN`. |
-| POST | `/api/booking/{id}/cancel` | Hủy đơn đang giữ ghế `{username}` → 200 (nhả ghế). Đơn đã trả → 409 `PAID_NOT_CANCELLABLE`. |
+| POST | `/api/booking/{id}/pay` | Thanh toán đơn đang giữ ghế `{username, paymentMethod}` → 200. Đối soát Payment 3 trạng thái trước khi thu tiền (`COVERED` → chốt `PAID` không thu lại, kể cả khi bật OTP). Thất bại / Payment tạm sập: đơn **vẫn PENDING** để thử lại. Đang có giao dịch thanh toán chạy → 409 `PAYMENT_IN_PROGRESS`; tiền thu lệch → 409 `PAYMENT_AMOUNT_MISMATCH`; suất đã bắt đầu (chưa trả tiền) → 400 `SHOWTIME_CLOSED`; đã trả → 409 `ALREADY_PAID`; đã hủy/hết hạn → 409 `BOOKING_CANCELLED`; không phải chủ đơn → 403 `FORBIDDEN`. |
+| POST | `/api/booking/{id}/cancel` | Hủy đơn đang giữ ghế `{username}` → 200 (nhả ghế). Đối soát Payment trước khi hủy: đã trả → 409 `PAID_NOT_CANCELLABLE`; Payment sập → 503 `PAYMENT_SERVICE_UNAVAILABLE`. |
 | POST | `/api/booking/{id}/otp` | Xin mã OTP xác nhận thanh toán `{username}` → 200 `{bookingId, channel, maskedEmail, expiresInSeconds, delivery}` (`delivery` ∈ `SENT`/`SIMULATED`; `devOtp` chỉ có khi `OTP_DEBUG=true`). Mã gửi qua **email** của chủ đơn. Chỉ đơn `PENDING`; gửi lại quá sớm → 429 `OTP_TOO_SOON`; tài khoản chưa có email → 400 `EMAIL_REQUIRED`. |
 | GET | `/api/booking` | Danh sách; lọc `?username=&status=&showtimeId=` |
 | GET | `/api/booking/{id}` | Chi tiết |
-| PUT | `/api/booking/{id}` | Đổi ghế của đơn đang giữ `{username, seats}` → 200. Giá = đơn giá cũ × số ghế mới, hạn giữ ghế không đổi. Đơn đã trả → 409 `ALREADY_PAID`; đã hủy/hết hạn → 409 `BOOKING_CANCELLED`; ghế mới đã có người giữ → 409 `SEAT_TAKEN`. |
-| DELETE | `/api/booking/{id}?username=` | Xóa hẳn đơn ở mọi trạng thái → 200 (trả đơn vừa xóa). Không phải chủ đơn → 403 `FORBIDDEN`. |
+| PUT | `/api/booking/{id}` | Đổi ghế của đơn đang giữ `{username, seats}` → 200. Giá = đơn giá cũ × số ghế mới, hạn giữ ghế không đổi. Đơn đang thanh toán → 409 `PAYMENT_IN_PROGRESS`; đã trả → 409 `ALREADY_PAID`; đã hủy/hết hạn → 409 `BOOKING_CANCELLED`; ghế mới đã có người giữ → 409 `SEAT_TAKEN`. |
+| DELETE | `/api/booking/{id}?username=` | Xóa đơn → 200 (trả đơn vừa xóa). Đơn `PAID` chỉ cho phép `ADMIN` khi `JWT_REQUIRED=true` (khách hoặc khi tắt JWT → 409 `PAID_NOT_DELETABLE`). Đơn đang thanh toán → 409 `PAYMENT_IN_PROGRESS`; không phải chủ đơn → 403 `FORBIDDEN`. |
 | GET | `/api/booking/seats?showtimeId=1` | Ghế đang bị giữ (PENDING/PAID) — Client vẽ sơ đồ ghế |
 | GET | `/api/booking/availability?showtimeIds=1,2,3` | `[{showtimeId, taken}]` — số ghế đã bị giữ của nhiều suất (Client hiện "còn N ghế") |
 | GET | `/health` | Kiểm tra sống (có ping DB) |
@@ -101,10 +101,10 @@ Mật khẩu băm BCrypt; `passwordHash` **không bao giờ** xuất hiện tron
 ```json
 { "username": "user1", "movieId": 1, "showtimeId": 1, "seats": ["A5", "A6"], "paymentMethod": "MOMO" }
 ```
-Ghế dạng chữ hoa + 1–2 chữ số (`A1`, `B12`), 1–10 ghế, không trùng. `paymentMethod` mặc định `MOMO`.
+Ghế dạng `^[A-F](10|[1-9])$` (hàng A–F, số 1–10, không có số 0 ở đầu; tự chuẩn hóa chữ thường thành chữ hoa), 1–10 ghế, không trùng. `paymentMethod` mặc định `MOMO`.
 **OTP thanh toán:** khi `OTP_REQUIRED=true`, `/pay` phải kèm `"otp": "<6 số>"` và `payNow:true` bị từ chối (400 `OTP_REQUIRED`) — luồng là giữ ghế → `/otp` → `/pay`. Mã sai/hết hạn/bị khóa trả 400 `OTP_INVALID` / 400 `OTP_EXPIRED` / 429 `OTP_LOCKED` và **đơn vẫn `PENDING`** để nhập lại. VNPAY không cần OTP (cổng VNPAY tự xác thực).
-`"payNow": false` → chỉ **giữ ghế**: trả đơn `PENDING` kèm `expiresAt` (= `createdAt` + `HOLD_MINUTES`, mặc định 10 phút), chưa gọi Payment; người dùng thanh toán qua `/pay`. Quá hạn, Booking tự chuyển đơn sang `CANCELLED` và nhả ghế.
-Suất chiếu đã bắt đầu → 400 `SHOWTIME_CLOSED`.
+`"payNow": false` → chỉ **giữ ghế**: trả đơn `PENDING` kèm `expiresAt` (= `createdAt` + `HOLD_MINUTES`, mặc định 10 phút), chưa gọi Payment; người dùng thanh toán qua `/pay`. Quá hạn, Booking đối soát Payment 3 trạng thái: `COVERED` → chốt `PAID`, `UNPAID` → `CANCELLED` (nhả ghế), `UNKNOWN` (Payment sập) → hoãn sang lần quét sau.
+Suất chiếu đã bắt đầu → 400 `SHOWTIME_CLOSED` (áp dụng cả khi đặt mới và khi `POST /pay` cho đơn chưa trả tiền).
 Giá **luôn lấy từ Showtime**; Booking không tin giá do client gửi.
 
 **Response 201**

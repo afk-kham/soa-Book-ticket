@@ -75,8 +75,8 @@ def test_payment_method_prefers_new_name(client, order):
 
 
 def test_seats_are_normalized_to_upper_case(client, order):
-    data = client.post("/api/booking", json=order(seats=[" a1 ", "b12"])).json()["data"]
-    assert data["seats"] == ["A1", "B12"]
+    data = client.post("/api/booking", json=order(seats=[" a1 ", "b10"])).json()["data"]
+    assert data["seats"] == ["A1", "B10"]
 
 
 def test_username_is_trimmed(client, order):
@@ -109,7 +109,7 @@ def test_username_is_trimmed(client, order):
         ({"seats": ["1A"]}, "Mã ghế"),
         ({"seats": [1]}, "Mã ghế"),
         ({"seats": ["A1\nB2"]}, "Mã ghế"),
-        ({"seats": [f"A{i}" for i in range(1, 12)]}, "1 đến 10"),
+        ({"seats": [f"A{i}" for i in range(1, 11)] + ["B1"]}, "1 đến 10"),
     ],
 )
 def test_invalid_body_is_rejected_before_calling_anyone(client, upstreams, order, overrides, message_part):

@@ -35,6 +35,7 @@ class Booking:
     cinema: str | None = None
     room: str | None = None
     show_time: str | None = None
+    pay_lock_until: str | None = None
 
     @property
     def expires_at(self) -> str | None:

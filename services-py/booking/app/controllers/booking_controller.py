@@ -41,6 +41,9 @@ _HTTP_STATUS = {
     "ALREADY_PAID": 409,
     "BOOKING_CANCELLED": 409,
     "PAID_NOT_CANCELLABLE": 409,
+    "PAID_NOT_DELETABLE": 409,
+    "PAYMENT_IN_PROGRESS": 409,
+    "PAYMENT_AMOUNT_MISMATCH": 409,
     "PAYLOAD_TOO_LARGE": 413,
     "OTP_REQUIRED": 400,
     "OTP_INVALID": 400,
@@ -180,7 +183,7 @@ class BookingController:
         if claims:
             data["username"] = claims["sub"]
         body = _validated(CancelBookingRequest, data)
-        result = self._service.cancel_booking(booking_id, body.username, _is_admin(claims))
+        result = await self._service.cancel_booking(booking_id, body.username, _is_admin(claims))
         return success(200, BookingResultResponse.from_result(result).model_dump(by_alias=True))
 
     async def update(self, request: Request, booking_id: int) -> EnvelopeResponse:
@@ -189,18 +192,18 @@ class BookingController:
         if claims:
             data["username"] = claims["sub"]
         body = _validated(UpdateBookingRequest, data)
-        booking = self._service.update_seats(booking_id, body.username, body.seats, _is_admin(claims))
+        booking = await self._service.update_seats(booking_id, body.username, body.seats, _is_admin(claims))
         return success(200, BookingResponse.from_entity(booking).model_dump(by_alias=True))
 
-    def delete(self, request: Request, booking_id: int, username: str | None) -> EnvelopeResponse:
+    async def delete(self, request: Request, booking_id: int, username: str | None) -> EnvelopeResponse:
         claims = _identity(request)
         username = claims["sub"] if claims else (username or "").strip()  # DELETE không có body: lấy từ query
         if not username:
             raise validation_error("username là bắt buộc")
-        booking = self._service.delete_booking(booking_id, username, _is_admin(claims))
+        booking = await self._service.delete_booking(booking_id, username, _is_admin(claims))
         return success(200, BookingResponse.from_entity(booking).model_dump(by_alias=True))
 
-    def list_bookings(
+    async def list_bookings(
         self, request: Request, username: str | None, status: str | None, showtime_id: str | None
     ) -> EnvelopeResponse:
         claims = _identity(request)
@@ -214,27 +217,27 @@ class BookingController:
             raise validation_error("status chỉ nhận PENDING, PAID hoặc CANCELLED")
         username = username if username and username.strip() else None
         # "Vé của tôi" của Client dùng chính endpoint này: USER chỉ được xem đơn của mình
-        if claims and not _is_admin(claims) and username != claims["sub"]:
+        if claims and not _is_admin(claims) and (username or "").casefold() != claims["sub"].casefold():
             raise BookingError("FORBIDDEN", "Bạn không có quyền xem danh sách đơn này")
-        bookings = self._service.list_bookings(username, status, parsed_showtime_id)
+        bookings = await self._service.list_bookings(username, status, parsed_showtime_id)
         return success(200, [BookingResponse.from_entity(b).model_dump(by_alias=True) for b in bookings])
 
-    def get(self, request: Request, booking_id: int) -> EnvelopeResponse:
+    async def get(self, request: Request, booking_id: int) -> EnvelopeResponse:
         claims = _identity_for_booking(request, booking_id)
-        booking = self._service.get_booking(booking_id, claims["sub"] if claims else None, _is_admin(claims))
+        booking = await self._service.get_booking(booking_id, claims["sub"] if claims else None, _is_admin(claims))
         payload = BookingResponse.from_entity(booking).model_dump(by_alias=True)
         pt = make_pay_token(booking.id, booking.username)
         if pt:
             payload["payToken"] = pt
         return success(200, payload)
 
-    def seats(self, showtime_id: str | None) -> EnvelopeResponse:
+    async def seats(self, showtime_id: str | None) -> EnvelopeResponse:
         parsed = _parse_positive_int(showtime_id)
         if parsed is None:
             raise validation_error("showtimeId là bắt buộc (số nguyên dương)")
-        return success(200, {"showtimeId": parsed, "seats": self._service.taken_seats(parsed)})
+        return success(200, {"showtimeId": parsed, "seats": await self._service.taken_seats(parsed)})
 
-    def availability(self, showtime_ids: str | None) -> EnvelopeResponse:
+    async def availability(self, showtime_ids: str | None) -> EnvelopeResponse:
         ids = []
         for part in filter(None, (piece.strip() for piece in (showtime_ids or "").split(","))):
             parsed = _parse_positive_int(part)
@@ -243,5 +246,5 @@ class BookingController:
             ids.append(parsed)
         if not 1 <= len(ids) <= MAX_AVAILABILITY_IDS:
             raise validation_error("showtimeIds cần từ 1 đến 500 suất chiếu")
-        counts = self._service.availability(ids)
+        counts = await self._service.availability(ids)
         return success(200, [{"showtimeId": sid, "taken": taken} for sid, taken in counts.items()])
