@@ -1010,9 +1010,11 @@ main#view {
   text-transform: uppercase;
 }
 .age-p { background: #10b981; color: #fff; }
+.age-k { background: #0ea5e9; color: #fff; }
 .age-t13 { background: #f59e0b; color: #000; }
 .age-t16 { background: #f97316; color: #fff; }
 .age-t18 { background: #ef4444; color: #fff; }
+.age-c { background: #64748b; color: #fff; }
 
 .poster .age-badge {
   position: absolute;
@@ -1148,6 +1150,48 @@ main#view {
   padding: 0;
 }
 .poster.sm::after { display: none; }
+
+/* Quy tắc poster dùng chung (.soa-poster): ẩn huy hiệu độ tuổi khi poster nhỏ hơn 96px */
+.soa-poster {
+  container-type: inline-size;
+  container-name: poster;
+}
+@container poster (max-width: 95.9px) {
+  .age-badge,
+  .poster-fallback-info {
+    display: none !important;
+  }
+}
+.poster.is-small .age-badge,
+.poster.sm .age-badge,
+.poster.ticket-poster .age-badge,
+.poster.schedule-poster .age-badge {
+  display: none !important;
+}
+.poster.is-small::after,
+.poster.ticket-poster::after,
+.poster.schedule-poster::after {
+  display: none;
+}
+.poster.ticket-poster {
+  width: 92px;
+  min-width: 92px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  padding: 0;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+.poster.schedule-poster {
+  width: 76px;
+  min-width: 76px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  padding: 0;
+}
+.eticket-movie-info > div:not(.poster) {
+  min-width: 0;
+  flex: 1;
+}
 
 
 /* Thẻ phim lưới (Movie Card Redesign - M3) */
@@ -2491,11 +2535,16 @@ html, body {
    11. BẢN IN (@media print) CHO VÉ ĐIỆN TỬ
 ============================================================================= */
 @media print {
+  @page {
+    margin: 10mm;
+  }
   body {
     background: #ffffff !important;
     color: #000000 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
-  .topbar, footer, .cinema-footer, .ticket-actions, .steps, .soa-stepper, #toasts, .btn {
+  .topbar, footer, .cinema-footer, .ticket-actions, .steps, .soa-stepper, #toasts, .btn, .reg-actions, .reg-sidebar, .back {
     display: none !important;
   }
   main#view {
@@ -2505,6 +2554,7 @@ html, body {
   }
   .eticket-wrapper {
     max-width: 100% !important;
+    margin: 0 !important;
   }
   .eticket-card {
     border: 2px solid #000000 !important;
@@ -2512,15 +2562,48 @@ html, body {
     color: #000000 !important;
     box-shadow: none !important;
     animation: none !important;
+    break-inside: avoid;
     page-break-inside: avoid;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .eticket-main {
+    padding: 16px !important;
+  }
+  .poster.ticket-poster {
+    width: 24mm !important;
+    min-width: 24mm !important;
+    height: 36mm !important;
+    aspect-ratio: 2/3;
+    padding: 0 !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: none !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .poster.ticket-poster img {
+    position: relative !important;
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+  }
+  .poster.ticket-poster .age-badge {
+    display: none !important;
+  }
+  .age-badge, .badge {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
   .eticket-stub {
     background: #f8fafc !important;
     border-left: 2px dashed #000000 !important;
+    padding: 16px !important;
   }
   .eticket-barcode-box {
     border: 1px solid #000000 !important;
     box-shadow: none !important;
+    background: #ffffff !important;
   }
   .soa-info-row, .kv, .t-cell {
     border-bottom: 1px solid #e2e8f0 !important;
@@ -2530,5 +2613,218 @@ html, body {
   }
   .soa-info-value, .t-cell .t-val {
     color: #0f172a !important;
+  }
+  .reg-layout {
+    display: block !important;
+  }
+  .reg-desktop-list {
+    display: flex !important;
+  }
+  .reg-accordion {
+    display: none !important;
+  }
+  .reg-card {
+    border: 1px solid #cbd5e1 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
+/* =============================================================================
+   12. TRANG QUY CHẾ (#/regulations) & LỊCH CHIẾU (#/schedule)
+============================================================================= */
+.reg-hero, .reg-card, .reg-toc-box, .sched-card {
+  background: var(--cinema-surface-1);
+  border: 1px solid var(--cinema-border);
+  border-radius: var(--cinema-radius);
+  padding: 20px 24px;
+}
+.reg-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.reg-toc-box {
+  position: sticky;
+  top: 84px;
+  padding: 16px;
+}
+.reg-toc-head {
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--cinema-text-muted);
+  margin-bottom: 10px;
+}
+.reg-toc-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.reg-toc-link {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  color: var(--cinema-text-muted);
+  text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.reg-toc-link:hover,
+.reg-toc-link.active {
+  background: var(--cinema-surface-2);
+  color: var(--cinema-gold);
+  font-weight: 600;
+}
+.reg-card {
+  scroll-margin-top: 88px;
+}
+.reg-card-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+.reg-card-body {
+  color: var(--cinema-text-muted);
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+.reg-card-body ul {
+  padding-left: 1.2rem;
+  margin-bottom: 0;
+}
+.reg-card-body li + li {
+  margin-top: 6px;
+}
+.reg-age-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--cinema-surface-2);
+  border: 1px solid var(--cinema-border);
+  font-size: 0.88rem;
+}
+.reg-accordion .accordion-item {
+  background: var(--cinema-surface-1);
+  border-color: var(--cinema-border);
+  color: var(--cinema-text);
+}
+.reg-accordion .accordion-button {
+  background: var(--cinema-surface-1);
+  color: var(--cinema-text);
+  font-weight: 600;
+}
+.reg-accordion .accordion-button:not(.collapsed) {
+  background: var(--cinema-surface-2);
+  color: var(--cinema-gold);
+  box-shadow: none;
+}
+
+.sched-filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.sched-cinema-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sched-chip {
+  border: 1px solid var(--cinema-border);
+  background: var(--cinema-surface-1);
+  color: var(--cinema-text-muted);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.sched-chip:hover {
+  border-color: var(--cinema-gold);
+  color: var(--cinema-text);
+}
+.sched-chip.active {
+  background: var(--cinema-gold);
+  border-color: var(--cinema-gold);
+  color: #0a0c13;
+}
+.sched-filter-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.sched-genre-select {
+  width: auto;
+  min-width: 150px;
+  background-color: var(--cinema-surface-1);
+  color: var(--cinema-text);
+  border-color: var(--cinema-border);
+}
+.sched-movie-head {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.sched-movie-meta {
+  min-width: 0;
+  flex: 1;
+}
+.sched-movie-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--cinema-text);
+  text-decoration: none;
+}
+.sched-movie-title:hover {
+  color: var(--cinema-gold);
+}
+.sched-cinema-row + .sched-cinema-row {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--cinema-border);
+}
+.sched-cinema-name {
+  font-size: 0.92rem;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.sched-cinema-movie + .sched-cinema-movie {
+  padding-top: 16px;
+  border-top: 1px solid var(--cinema-border);
+}
+.time-btn.is-disabled,
+.time-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+@media (max-width: 991.98px) {
+  .reg-layout {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 575.98px) {
+  .reg-hero, .reg-card, .sched-card {
+    padding: 16px;
+  }
+  .sched-filter-right {
+    width: 100%;
+  }
+  .sched-genre-select,
+  .sched-filter-right .soa-search {
+    width: 100%;
   }
 }

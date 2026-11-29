@@ -253,20 +253,22 @@
 
   function ageBadge(age) {
     if (!age) return "";
-    var cls = age === "P" ? "age-p" : age === "T13" ? "age-t13" : age === "T16" ? "age-t16" : "age-t18";
+    var map = { P: "age-p", K: "age-k", T13: "age-t13", T16: "age-t16", T18: "age-t18", C: "age-c" };
+    var cls = map[age] || "age-t18";
     return '<span class="age-badge ' + cls + '">' + esc(age) + "</span>";
   }
 
   function poster(m, cls) {
     m = enrichMovie(m) || { title: "Phim" };
     var srcs = getPosterSources(m);
-    var age = m.ageRating ? ageBadge(m.ageRating) : "";
+    var isSmall = /\b(sm|is-small|ticket-poster|schedule-poster)\b/.test(cls || "");
+    var age = (!isSmall && m.ageRating) ? ageBadge(m.ageRating) : "";
     var imgTag = srcs.length
       ? '<img src="' + esc(srcs[0]) + '" data-alt="' + esc(srcs.slice(1).join("|")) + '" alt="Poster phim ' + esc(m.title) +
       '" loading="lazy" onload="this.parentNode.classList.add(\'has-img\')" onerror="SOA_posterFail(this)">'
       : "";
 
-    return '<div class="poster ' + (cls || "") + '" style="' + palette(m) + '">' +
+    return '<div class="poster soa-poster ' + (isSmall ? "is-small " : "") + (cls || "") + '" style="' + palette(m) + '">' +
       imgTag +
       age +
       '<div class="poster-fallback-info">' +
@@ -606,9 +608,15 @@
   /* ---------- Thanh điều hướng Topbar ---------- */
   function nav() {
     var h = location.hash || "#/";
-    var mine = /^#\/(my|ticket|pay|result)/.test(h);
+    var mine = /^#\/(my|ticket|pay|result|account)/.test(h);
+    var sched = /^#\/schedule/.test(h);
+    var reg = /^#\/(regulations|privacy|terms)/.test(h);
     var auth = /^#\/(login|register)/.test(h);
-    var links = [["#/", "Phim", !mine && !auth], ["#/my", "Vé của tôi", mine]];
+    var links = [
+      ["#/", "Phim", !mine && !sched && !reg && !auth],
+      ["#/schedule", "Lịch chiếu", sched],
+      ["#/my", "Vé của tôi", mine]
+    ];
     var curTheme = getTheme();
     var themeBtn =
       '<button type="button" class="btn btn-outline-light btn-sm px-2 theme-toggle-btn" id="themeToggle" ' +
@@ -2619,6 +2627,19 @@
     };
   }
 
+  function pageContext() {
+    return {
+      $: $, $$: $$, esc: esc, call: call, soft: soft, byId: byId,
+      enrichMovies: enrichMovies, enrichMovie: enrichMovie,
+      poster: poster, ageBadge: ageBadge, money: money,
+      when: when, ymd: ymd, dayLabel: dayLabel, upcoming: upcoming,
+      duration: duration, shortDuration: shortDuration,
+      stateBox: stateBox, errorBox: errorBox, bindRetry: bindRetry,
+      back: back, show: show, current: current, every: every,
+      TOTAL_SEATS: TOTAL_SEATS, ICON_SEARCH: ICON_SEARCH
+    };
+  }
+
   /* =============================================================================
      ĐỊNH TUYẾN URL HASH
   ============================================================================= */
@@ -2630,6 +2651,11 @@
     nav();
     window.scrollTo(0, 0);
 
+    if (!p[1] || p[1] === "index") return home();
+    if (p[1] === "schedule" && window.SOA_PAGES && window.SOA_PAGES.schedule) return window.SOA_PAGES.schedule(pageContext());
+    if (p[1] === "regulations" && window.SOA_PAGES && window.SOA_PAGES.regulations) return window.SOA_PAGES.regulations(pageContext());
+    if (p[1] === "privacy" && window.SOA_PAGES && window.SOA_PAGES.privacy) return window.SOA_PAGES.privacy(pageContext());
+    if (p[1] === "terms" && window.SOA_PAGES && window.SOA_PAGES.terms) return window.SOA_PAGES.terms(pageContext());
     if (p[1] === "movie" && p[2]) return movie(p[2]);
     if (p[1] === "book" && p[3]) return book(p[2], p[3]);
     if (p[1] === "pay" && p[2]) return pay(p[2]);
@@ -2644,7 +2670,12 @@
     if (p[1] === "login") return login();
     if (p[1] === "register") return login("register");
 
-    return home();
+    show(stateBox(
+      "🧭",
+      "Không tìm thấy trang",
+      "Đường dẫn bạn truy cập không tồn tại hoặc đã được thay đổi.",
+      '<a class="btn btn-primary mt-3" href="#/">Về trang chủ</a>'
+    ));
   }
 
   var _lastHash = location.hash || "#/";
