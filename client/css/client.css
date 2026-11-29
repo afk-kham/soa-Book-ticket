@@ -2823,6 +2823,91 @@ html, body {
   pointer-events: none;
   user-select: none;
 }
+
+/* =============================================================================
+   13. THANH TOÁN QR TRỰC TIẾP & XÁC NHẬN TRÊN ĐIỆN THOẠI
+============================================================================= */
+.pay-qr-frame {
+  width: 240px;
+  min-width: 240px;
+  flex-shrink: 0;
+  background: #ffffff;
+  padding: 14px;
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.pay-qr-frame svg {
+  width: 212px;
+  height: 212px;
+  display: block;
+}
+.pay-waiting-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--cinema-surface-2);
+  border: 1px solid var(--cinema-border);
+  font-size: 0.92rem;
+}
+.otp-digits {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+.otp-digit {
+  height: 48px;
+  text-align: center;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  border-radius: 10px;
+  border: 1px solid var(--cinema-border-light);
+  background: var(--cinema-surface-2);
+  color: var(--cinema-text);
+  padding: 0;
+}
+.otp-digit:focus {
+  outline: none;
+  border-color: var(--cinema-gold);
+  box-shadow: 0 0 0 3px var(--cinema-gold-glow);
+}
+.confirm-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+.confirm-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--cinema-surface-2);
+  color: var(--cinema-text-muted);
+  border: 1px solid var(--cinema-border);
+}
+.confirm-step.active {
+  background: var(--cinema-gold);
+  color: #0a0c13;
+  border-color: var(--cinema-gold);
+  font-weight: 700;
+}
+.confirm-step.done {
+  color: var(--cinema-ok);
+  border-color: var(--cinema-ok);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pay-waiting-pill .spinner-border {
+    animation: none !important;
+  }
+}
 .reg-card-title {
   font-size: 1.1rem;
   font-weight: 700;
