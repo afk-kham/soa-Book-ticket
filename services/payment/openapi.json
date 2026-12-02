@@ -176,6 +176,91 @@
           }
         }
       }
+    },
+    "/api/payment/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "ID giao dịch MongoDB dạng ObjectId gồm 24 ký tự thập lục phân",
+          "schema": { "type": "string", "pattern": "^[a-fA-F0-9]{24}$" },
+          "example": "65f000000000000000000001"
+        }
+      ],
+      "get": {
+        "tags": ["Payment"],
+        "summary": "Lấy một giao dịch theo ID",
+        "operationId": "getPaymentById",
+        "responses": {
+          "200": {
+            "description": "Giao dịch được tìm thấy",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PaymentEnvelope" },
+                "example": {
+                  "status": "success",
+                  "data": {
+                    "id": "65f000000000000000000001",
+                    "bookingId": 123,
+                    "amount": 120000,
+                    "method": "MOMO",
+                    "status": "PAID",
+                    "paidAt": "2026-10-20T10:00:00.000Z"
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "ID không hợp lệ", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } } },
+          "404": { "description": "Không tìm thấy giao dịch", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" }, "example": { "status": "error", "code": "NOT_FOUND", "message": "Không tìm thấy giao dịch" } } } },
+          "500": { "description": "Lỗi máy chủ hoặc database", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } } }
+        }
+      },
+      "put": {
+        "tags": ["Payment"],
+        "summary": "Cập nhật giao dịch theo ID",
+        "operationId": "updatePayment",
+        "description": "Cập nhật một phần các trường amount, method, status. Không thể sửa id, bookingId hoặc paidAt. Giao dịch PAID phải có amount dương và method được hỗ trợ.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PaymentUpdateRequest" },
+              "examples": {
+                "changeMethod": { "summary": "Đổi phương thức", "value": { "method": "VNPAY" } },
+                "markFailed": { "summary": "Đánh dấu giao dịch thất bại", "value": { "status": "FAILED" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Giao dịch đã cập nhật", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PaymentEnvelope" } } } },
+          "400": { "description": "ID hoặc dữ liệu cập nhật không hợp lệ", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } } },
+          "404": { "description": "Không tìm thấy giao dịch", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } } },
+          "409": { "description": "Đơn đã có giao dịch PAID", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } } },
+          "500": { "description": "Lỗi máy chủ hoặc database", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } } }
+        }
+      },
+      "delete": {
+        "tags": ["Payment"],
+        "summary": "Xóa giao dịch theo ID",
+        "operationId": "deletePayment",
+        "responses": {
+          "200": {
+            "description": "Giao dịch đã được xóa",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PaymentDeleteEnvelope" },
+                "example": { "status": "success", "data": { "id": "65f000000000000000000001", "deleted": true } }
+              }
+            }
+          },
+          "400": { "description": "ID không hợp lệ", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } } },
+          "404": { "description": "Không tìm thấy giao dịch", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } } },
+          "500": { "description": "Lỗi máy chủ hoặc database", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } } }
+        }
+      }
     }
   },
   "components": {
@@ -207,6 +292,32 @@
         "properties": {
           "status": { "type": "string", "enum": ["success"] },
           "data": { "$ref": "#/components/schemas/Transaction" }
+        }
+      },
+      "PaymentUpdateRequest": {
+        "type": "object",
+        "minProperties": 1,
+        "additionalProperties": false,
+        "description": "Chỉ gửi các trường cần thay đổi; không hỗ trợ id, bookingId hoặc paidAt.",
+        "properties": {
+          "amount": { "type": "integer", "description": "Số tiền nguyên VND", "example": 120000 },
+          "method": { "type": "string", "minLength": 1, "maxLength": 100, "example": "VNPAY" },
+          "status": { "type": "string", "enum": ["PAID", "FAILED"], "example": "FAILED" }
+        }
+      },
+      "PaymentDeleteEnvelope": {
+        "type": "object",
+        "required": ["status", "data"],
+        "properties": {
+          "status": { "type": "string", "enum": ["success"] },
+          "data": {
+            "type": "object",
+            "required": ["id", "deleted"],
+            "properties": {
+              "id": { "type": "string" },
+              "deleted": { "type": "boolean", "enum": [true] }
+            }
+          }
         }
       },
       "PaymentListEnvelope": {
