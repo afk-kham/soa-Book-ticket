@@ -13,7 +13,9 @@ Bạn **chỉ** sở hữu: `services-py/payment/`, `database/payment/` (schema/
 
 Bảng đầy đủ (request/response/mã HTTP/lỗi) ở [API_CONTRACT.md](../API_CONTRACT.md) mục 6. Quy tắc phải giữ nguyên (đọc từ `services/payment/` — mã cũ là nguồn đối chiếu):
 
-- Endpoint trong contract: `POST /api/payment`, `GET /api/payment` (+`?bookingId=`), `GET /health`. Update/delete **không có** trong contract — cần duyệt trước khi thêm.
+- Endpoint theo contract: `POST /api/payment`, `GET /api/payment` (+`?bookingId=`), `GET /api/payment/{id}`, `PUT /api/payment/{id}`, `DELETE /api/payment/{id}`, `GET /health`.
+- Swagger UI: `http://localhost:5005/docs`; ReDoc: `http://localhost:5005/redoc`; OpenAPI: `http://localhost:5005/openapi.json`.
+- PUT chỉ cho sửa một phần `amount`, `method`, `status`; không thể đổi `id`, `bookingId`, `paidAt`. Trạng thái chỉ là `PAID`/`FAILED`; giao dịch `PAID` cần amount dương và phương thức hỗ trợ.
 - `POST`: `bookingId` số nguyên > 0, `amount` số, `method` chuỗi; `status = PAID` nếu `amount > 0` **và** `method ∈ {BANK_TRANSFER, MOMO, VNPAY, CASH}` (không phân biệt hoa thường), ngược lại `FAILED` — **`FAILED` vẫn được lưu và trả 201**.
 - Đơn đã có giao dịch `PAID` mà gọi lại → 409 `ALREADY_PAID`.
 - `GET`: sắp `paidAt` giảm dần; `bookingId` sai → 400.
@@ -38,7 +40,7 @@ payment/
 │   ├── main.py                ← tạo FastAPI app, CORS, include router (KHUNG)
 │   ├── api/
 │   │   ├── __init__.py
-│   │   └── router.py          ← APIRouter: hiện chỉ GET /health. **Thêm route nghiệp vụ tại đây**
+│   │   └── router.py          ← APIRouter: khai báo các route Payment và /health
 │   ├── controllers/__init__.py   ← (trống) nhận request → gọi service
 │   ├── services/__init__.py      ← (trống) **logic nghiệp vụ**
 │   ├── repositories/__init__.py  ← (trống) **SQL SQLite**
@@ -116,6 +118,8 @@ Lớp nào cũng **chỉ gọi xuống** lớp dưới nó. Không import code c
 
 Đúng như [API_CONTRACT.md](../API_CONTRACT.md) §1 (quy ước chung) và §6: envelope `{"status":"success","data":…}` / `{"status":"error","code","message"}`, JSON camelCase, tiền là số nguyên VND, thời gian đúng định dạng của service, message lỗi tiếng Việt, không lộ lỗi SQL/stack. **Không tự đổi** path, method, tên trường, mã HTTP, mã lỗi. Phát hiện sai khác với code cũ → ghi vào PR/Issue, không "sửa cho đẹp".
 
+`GET /api/payment/{id}` trả một giao dịch; `PUT /api/payment/{id}` nhận ít nhất một trường trong `{amount?, method?, status?}`; `DELETE /api/payment/{id}` trả `{id, deleted: true}`. ID không hợp lệ → 400, không có giao dịch → 404.
+
 ## 10. Cổng, biến môi trường, URL nội bộ
 
 | Biến | Giá trị khi chạy local | Giá trị trong Docker Compose | Ý nghĩa |
@@ -154,6 +158,8 @@ pip install -r requirements-dev.txt
 cp .env.example .env                                       # KHÔNG commit .env
 uvicorn app.main:app --host 0.0.0.0 --port 5005 --reload
 curl http://localhost:5005/health                        # {"status":"success","data":{"service":"payment-service","port":5005}}
+curl http://localhost:5005/docs                           # Swagger UI
+curl http://localhost:5005/openapi.json                   # OpenAPI JSON
 python -m pytest -q                                        # test của service
 
 # Docker (từ services-py/)
@@ -168,6 +174,7 @@ Test tích hợp liên service (`python tests/integration/run_tests.py`, thư m�
 - [ ] Mọi endpoint ở `API_CONTRACT.md` §6 đã cài đặt, khớp path/method/envelope/camelCase/mã HTTP/mã lỗi.
 - [ ] Validation đủ (body rỗng, JSON sai, kiểu dữ liệu, giới hạn độ dài); không crash khi body rỗng/sai JSON.
 - [ ] `/health`, `OPTIONS → 204`, CORS `*` đúng (sau khi nhóm chốt D-07).
+- [ ] Swagger `/docs`, ReDoc `/redoc`, OpenAPI `/openapi.json` hiển thị đủ CRUD Payment.
 - [ ] Schema SQLite idempotent, seed giữ nguyên id/giá trị; không có `DROP`.
 - [ ] Không lộ trường nhạy cảm, lỗi SQL, stack trace.
 - [ ] Test của service pass (DB tạm); `docker compose up --build payment` chạy và `/health` OK.

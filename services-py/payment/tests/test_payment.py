@@ -224,6 +224,93 @@ def test_get_sorted_filters_and_response_shape(client):
     assert data[0]["paidAt"].endswith("Z")
 
 
+def test_get_payment_by_id_returns_transaction_and_expected_errors(client):
+    created = client.post(
+        "/api/payment",
+        json={"bookingId": 510, "amount": 90000, "method": "MOMO"},
+    ).json()["data"]
+
+    response = client.get(f"/api/payment/{created['id']}")
+    assert response.status_code == 200
+    assert response.json()["data"] == created
+
+    missing = client.get("/api/payment/999999")
+    assert missing.status_code == 404
+    assert missing.json()["code"] == "NOT_FOUND"
+
+    invalid = client.get("/api/payment/not-an-integer")
+    assert invalid.status_code == 400
+    assert invalid.json()["code"] == "VALIDATION_ERROR"
+
+
+def test_put_payment_updates_only_mutable_fields_and_validates(client):
+    created = client.post(
+        "/api/payment",
+        json={"bookingId": 511, "amount": 90000, "method": "MOMO"},
+    ).json()["data"]
+
+    response = client.put(
+        f"/api/payment/{created['id']}",
+        json={"method": "vnpay", "status": "failed"},
+    )
+    assert response.status_code == 200
+    updated = response.json()["data"]
+    assert updated["method"] == "VNPAY"
+    assert updated["status"] == "FAILED"
+    assert updated["bookingId"] == created["bookingId"]
+    assert updated["paidAt"] == created["paidAt"]
+
+    for payload in ({}, {"bookingId": 999}, {"status": "PENDING"}):
+        invalid = client.put(f"/api/payment/{created['id']}", json=payload)
+        assert invalid.status_code == 400
+        assert invalid.json()["code"] == "VALIDATION_ERROR"
+
+    missing = client.put("/api/payment/999999", json={"status": "FAILED"})
+    assert missing.status_code == 404
+    assert missing.json()["code"] == "NOT_FOUND"
+
+
+def test_put_payment_prevents_invalid_or_duplicate_paid_status(client):
+    second = client.post(
+        "/api/payment",
+        json={"bookingId": 512, "amount": 0, "method": "MOMO"},
+    ).json()["data"]
+    first = client.post(
+        "/api/payment",
+        json={"bookingId": 512, "amount": 90000, "method": "MOMO"},
+    ).json()["data"]
+
+    invalid_paid = client.put(
+        f"/api/payment/{second['id']}", json={"status": "PAID"}
+    )
+    assert invalid_paid.status_code == 400
+    duplicate_paid = client.put(
+        f"/api/payment/{second['id']}",
+        json={"amount": 90000, "status": "PAID"},
+    )
+    assert duplicate_paid.status_code == 409
+    assert duplicate_paid.json()["code"] == "ALREADY_PAID"
+    assert client.get(f"/api/payment/{first['id']}").status_code == 200
+
+
+def test_delete_payment_returns_success_then_not_found(client):
+    created = client.post(
+        "/api/payment",
+        json={"bookingId": 513, "amount": 90000, "method": "CASH"},
+    ).json()["data"]
+
+    response = client.delete(f"/api/payment/{created['id']}")
+    assert response.status_code == 200
+    assert response.json()["data"] == {
+        "id": created["id"],
+        "deleted": True,
+    }
+
+    missing = client.delete(f"/api/payment/{created['id']}")
+    assert missing.status_code == 404
+    assert missing.json()["code"] == "NOT_FOUND"
+
+
 @pytest.mark.parametrize("booking_id", ["abc", "0", "-1", "1.0", "999999999999999999999"])
 def test_invalid_booking_filter(client, booking_id):
     response = client.get("/api/payment", params={"bookingId": booking_id})
@@ -237,15 +324,17 @@ def test_options_returns_204(client):
     assert response.headers["access-control-allow-origin"] == "*"
 
 
-@pytest.mark.parametrize("path", ["/docs", "/docs/", "/redoc", "/redoc/", "/openapi.json"])
-def test_documentation_routes_are_disabled(client, path):
-    response = client.get(path)
-    assert response.status_code == 404
-    assert response.json() == {
-        "status": "error",
-        "code": "NOT_FOUND",
-        "message": "Không tìm thấy endpoint",
-    }
+def test_swagger_and_openapi_document_all_payment_operations(client):
+    assert client.get("/docs").status_code == 200
+    assert client.get("/redoc").status_code == 200
+    response = client.get("/openapi.json")
+    assert response.status_code == 200
+    paths = response.json()["paths"]
+    assert paths["/api/payment"]["get"]
+    assert paths["/api/payment"]["post"]
+    assert paths["/api/payment/{id}"]["get"]
+    assert paths["/api/payment/{id}"]["put"]
+    assert paths["/api/payment/{id}"]["delete"]
 
 
 def test_method_not_allowed_uses_error_envelope(client):
