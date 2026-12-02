@@ -3,6 +3,12 @@ flowchart LR
   P1 -->|Dữ liệu hợp lệ| P2[2.0 Xử lý thanh toán]
   P2 -->|PAID / FAILED| B
   P2 -->|transaction| D[(D1 - transactions)]
-  A[Admin] -->|GET /api/payment| P3[3.0 Truy vấn lịch sử]
+  A[Admin] -->|GET /api/payment[/{id}]| P3[3.0 Tra cứu giao dịch]
   P3 -->|Đọc giao dịch| D
-  P3 -->|Danh sách giao dịch| A
+  P3 -->|Danh sách / chi tiết| A
+  A -->|PUT /api/payment/{id}| P4[4.0 Cập nhật giao dịch]
+  P4 -->|Cập nhật amount / method / status| D
+  P4 -->|Giao dịch đã cập nhật| A
+  A -->|DELETE /api/payment/{id}| P5[5.0 Xóa giao dịch]
+  P5 -->|Xóa theo id| D
+  P5 -->|Kết quả xóa| A

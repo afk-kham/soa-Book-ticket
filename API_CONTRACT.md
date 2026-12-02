@@ -114,7 +114,31 @@ Mọi đơn (kể cả `GET`) có thêm `expiresAt`: hạn giữ ghế của đ�
 |---|---|---|
 | POST | `/api/payment` | `{bookingId, amount, method}` (`method` ∈ `BANK_TRANSFER`, `MOMO`, `VNPAY`, `CASH`) → 201 `{id, bookingId, amount, method, status, paidAt}`. `status` = `PAID` hoặc `FAILED` (vẫn lưu). Đơn đã `PAID` mà gọi lại → **409 `ALREADY_PAID`**. |
 | GET | `/api/payment` | Danh sách; lọc `?bookingId=` |
+| GET | `/api/payment/{id}` | Lấy một giao dịch theo ID → 200; ID sai → 400 `VALIDATION_ERROR`; không tồn tại → 404 `NOT_FOUND` |
+| PUT | `/api/payment/{id}` | Cập nhật một phần `{amount?, method?, status?}` → 200. Không nhận `id`, `bookingId`, `paidAt`; body phải có ít nhất một trường. `status` chỉ nhận `PAID`/`FAILED`; giao dịch `PAID` cần `amount > 0` và `method` được hỗ trợ. |
+| DELETE | `/api/payment/{id}` | Xóa giao dịch → 200 `{id, deleted: true}`; không tồn tại → 404 `NOT_FOUND` |
 | GET | `/health` | Kiểm tra sống |
+
+**Ví dụ cập nhật**
+```http
+PUT /api/payment/65f000000000000000000001
+Content-Type: application/json
+
+{"method":"VNPAY","status":"FAILED"}
+```
+```json
+{"status":"success","data":{
+  "id":"65f000000000000000000001","bookingId":123,"amount":120000,
+  "method":"VNPAY","status":"FAILED","paidAt":"2026-10-20T10:00:00.000Z"
+}}
+```
+
+**Ví dụ xóa**
+```json
+{"status":"success","data":{"id":"65f000000000000000000001","deleted":true}}
+```
+
+Swagger UI: `http://localhost:5005/docs`; OpenAPI JSON: `http://localhost:5005/openapi.json`.
 
 ## 7. Notification Service — `:5006`
 | Method | Đường dẫn | Mô tả |

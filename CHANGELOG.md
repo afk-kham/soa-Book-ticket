@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## Payment Service — bổ sung CRUD và Swagger
+- **Payment Node.js / Python**: bổ sung đọc giao dịch theo ID, cập nhật `amount`/`method`/`status`, xóa giao dịch; bật Swagger UI/ReDoc và OpenAPI cho bản FastAPI, hoàn thiện OpenAPI 3.0.3 cho bản Node.js.
+- **Hợp đồng và tài liệu TV5**: cập nhật API Payment, README và sơ đồ use case/DFD để mô tả các thao tác mới.
+
 ## Poster, thanh toán chuyển khoản, xử lý đơn chờ, vé điện tử, lịch chiếu cập nhật liên tục
 Chi tiết và lý do từng thay đổi: [`docs/REVIEW_CAI_TIEN_DAT_VE.md`](docs/REVIEW_CAI_TIEN_DAT_VE.md).
 

@@ -1,6 +1,11 @@
 flowchart LR
   B[Booking Service] -->|UC-01 Gửi yêu cầu thanh toán| P((Payment Service))
-  A[Admin] -->|UC-05 Xem lịch sử| P
+  A[Admin] --> U5[UC-05 Xem danh sách / chi tiết]
+  A --> U6[UC-06 Cập nhật giao dịch]
+  A --> U7[UC-07 Xóa giao dịch]
+  U5 --> P
+  U6 --> P
+  U7 --> P
   P --> V[UC-02 Kiểm tra yêu cầu]
   V --> S[UC-03 Giả lập kết quả]
   S --> W[UC-04 Lưu giao dịch]
