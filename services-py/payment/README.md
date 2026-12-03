@@ -13,13 +13,16 @@ Bạn **chỉ** sở hữu: `services-py/payment/`, `database/payment/` (schema/
 
 Bảng đầy đủ (request/response/mã HTTP/lỗi) ở [API_CONTRACT.md](../API_CONTRACT.md) mục 6. Quy tắc phải giữ nguyên (đọc từ `services/payment/` — mã cũ là nguồn đối chiếu):
 
-- Endpoint trong contract: `POST /api/payment`, `GET /api/payment` (+`?bookingId=`), `GET /health` (cùng `POST /api/payment/otp`, `POST /api/payment/vnpay/create`, `GET /api/payment/vnpay/return`, `GET /api/payment/vnpay/ipn`). Update/delete **không có** trong contract — cần duyệt trước khi thêm.
+- Endpoint hiện có: `POST /api/payment`, `GET /api/payment` (+`?bookingId=`), `POST /api/payment/otp`, `POST /api/payment/vnpay/create`, `GET /api/payment/vnpay/return`, `GET /api/payment/vnpay/ipn`, `GET /health`. CRUD theo ID được bổ sung ở phần dưới.
 - **VNPAY IPN (`GET /api/payment/vnpay/ipn`):** Webhook server-to-server dùng chung hàm kiểm tra chữ ký HMAC-SHA512 và ghi giao dịch với `/vnpay/return`, trả JSON phẳng (`00` thành công, `02` đã xác nhận trước đó, `97` sai chữ ký, `99` thiếu tham số / chưa cấu hình / lỗi). Lưu ý: môi trường local không nhận được IPN từ sandbox VNPAY thật (cần URL công khai), nên endpoint được kiểm chứng bằng unit test có chữ ký mẫu.
 - `POST`: `bookingId` số nguyên > 0, `amount` số, `method` chuỗi; `status = PAID` nếu `amount > 0` **và** `method ∈ {BANK_TRANSFER, MOMO, VNPAY, CASH}` (không phân biệt hoa thường), ngược lại `FAILED` — **`FAILED` vẫn được lưu và trả 201**.
 - Đơn đã có giao dịch `PAID` mà gọi lại → 409 `ALREADY_PAID`.
 - `GET`: sắp `paidAt` giảm dần; `bookingId` sai → 400.
 - `paidAt` ISO-8601 UTC (`...Z`); **`id` là chuỗi** — Booking đọc `id` bằng `GetString()` (D-04).
 - Body > 1 MiB → 413.
+- CRUD theo ID: `GET /api/payment/{id}`, `PUT /api/payment/{id}`, `DELETE /api/payment/{id}`; Swagger UI ở `/docs`.
+- PUT chỉ nhận một phần `amount` và/hoặc `method`, giữ nguyên trạng thái `FAILED`. Chỉ được sửa/xóa giao dịch `FAILED` không phải VNPAY, không có OTP còn hạn và không được Idempotency-Key tham chiếu; còn lại trả 409 `PAYMENT_NOT_MUTABLE`.
+- DELETE là **xóa cứng**. Không thay đổi schema hiện có. VNPAY chỉ ghi giao dịch sau callback thành công nên link VNPAY đang mở chưa có transaction ID; các giao dịch đã ghi `method=VNPAY` luôn bị khóa sửa/xóa.
 
 Ngoài bảng này **không thêm endpoint nào** nếu chưa có PR sửa `API_CONTRACT.md` được duyệt.
 
