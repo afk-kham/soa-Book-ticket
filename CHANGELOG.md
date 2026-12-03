@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## Payment Python — Swagger và CRUD có bảo vệ trạng thái
+- Bổ sung GET theo ID, PUT/DELETE giới hạn cho giao dịch FAILED; chặn giao dịch PAID, VNPAY, OTP còn hạn và bản ghi được Idempotency-Key tham chiếu.
+- Bổ sung OpenAPI cho các thao tác mới; không thay đổi luồng POST/GET hiện có, OTP, VNPAY hoặc schema giao dịch.
+- Cập nhật hợp đồng Payment và README của dịch vụ.
+
 ## Poster, thanh toán chuyển khoản, xử lý đơn chờ, vé điện tử, lịch chiếu cập nhật liên tục
 Chi tiết và lý do từng thay đổi: [`docs/REVIEW_CAI_TIEN_DAT_VE.md`](docs/REVIEW_CAI_TIEN_DAT_VE.md).
 
