@@ -1,13 +1,28 @@
 """Router của Payment Service."""
 import re
 
-from fastapi import APIRouter, Body, Header, Query, Request
+from fastapi import APIRouter, Body, Header, Path, Query, Request
 from fastapi.responses import JSONResponse
 
 from app.core import config
-from app.controllers import get_payments_controller, post_otp, post_payment
+from app.controllers import (
+    delete_payment_controller,
+    get_payment_controller,
+    get_payments_controller,
+    post_otp,
+    post_payment,
+    put_payment,
+)
 from app.controllers.vnpay_controller import create_vnpay_url, vnpay_ipn, vnpay_return
-from app.schemas import OtpCreateRequest, PaymentCreateRequest, VnpayCreateRequest
+from app.schemas import (
+    ErrorEnvelope,
+    OtpCreateRequest,
+    PaymentCreateRequest,
+    PaymentDeleteEnvelope,
+    PaymentEnvelope,
+    PaymentUpdateRequest,
+    VnpayCreateRequest,
+)
 
 api_router = APIRouter()
 
@@ -63,3 +78,69 @@ def list_payments(bookingId: str | None = Query(default=None, alias="bookingId")
             },
         )
     return get_payments_controller(int(bookingId))
+
+
+@api_router.get(
+    "/api/payment/{id}",
+    status_code=200,
+    response_model=PaymentEnvelope,
+    tags=["Payment"],
+    summary="Lấy giao dịch theo ID",
+    description="Trả về một giao dịch theo ID số nguyên của Payment.",
+    responses={
+        400: {"model": ErrorEnvelope, "description": "ID không hợp lệ"},
+        404: {"model": ErrorEnvelope, "description": "Không tìm thấy giao dịch"},
+        500: {"model": ErrorEnvelope, "description": "Lỗi máy chủ nội bộ"},
+    },
+)
+def get_payment_by_id(
+    id: int = Path(..., gt=0, le=9223372036854775807, description="ID giao dịch"),
+):
+    return get_payment_controller(id)
+
+
+@api_router.put(
+    "/api/payment/{id}",
+    status_code=200,
+    response_model=PaymentEnvelope,
+    tags=["Payment"],
+    summary="Cập nhật giao dịch chưa thanh toán",
+    description=(
+        "Cập nhật một phần amount và/hoặc method cho giao dịch FAILED đủ điều kiện. "
+        "Không thể sửa id, bookingId, paidAt, status hoặc dữ liệu VNPAY/OTP."
+    ),
+    responses={
+        400: {"model": ErrorEnvelope, "description": "ID hoặc dữ liệu cập nhật không hợp lệ"},
+        404: {"model": ErrorEnvelope, "description": "Không tìm thấy giao dịch"},
+        409: {"model": ErrorEnvelope, "description": "Giao dịch đã thanh toán hoặc đang được bảo vệ"},
+        500: {"model": ErrorEnvelope, "description": "Lỗi máy chủ nội bộ"},
+    },
+)
+def update_payment_by_id(
+    payload: PaymentUpdateRequest = Body(...),
+    id: int = Path(..., gt=0, le=9223372036854775807, description="ID giao dịch"),
+):
+    return put_payment(id, payload)
+
+
+@api_router.delete(
+    "/api/payment/{id}",
+    status_code=200,
+    response_model=PaymentDeleteEnvelope,
+    tags=["Payment"],
+    summary="Xóa giao dịch chưa thanh toán",
+    description=(
+        "Xóa cứng giao dịch FAILED đủ điều kiện. PAID, VNPAY, OTP còn hiệu lực "
+        "hoặc giao dịch có Idempotency-Key sẽ bị từ chối."
+    ),
+    responses={
+        400: {"model": ErrorEnvelope, "description": "ID không hợp lệ"},
+        404: {"model": ErrorEnvelope, "description": "Không tìm thấy giao dịch"},
+        409: {"model": ErrorEnvelope, "description": "Giao dịch đã thanh toán hoặc đang được bảo vệ"},
+        500: {"model": ErrorEnvelope, "description": "Lỗi máy chủ nội bộ"},
+    },
+)
+def remove_payment(
+    id: int = Path(..., gt=0, le=9223372036854775807, description="ID giao dịch"),
+):
+    return delete_payment_controller(id)

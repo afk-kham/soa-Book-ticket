@@ -224,6 +224,146 @@ def test_get_sorted_filters_and_response_shape(client):
     assert data[0]["paidAt"].endswith("Z")
 
 
+def test_get_payment_by_id_success_and_errors(client):
+    created = client.post(
+        "/api/payment",
+        json={"bookingId": 901, "amount": 0, "method": "MOMO"},
+    ).json()["data"]
+
+    response = client.get(f"/api/payment/{created['id']}")
+    assert response.status_code == 200
+    assert response.json() == {"status": "success", "data": created}
+
+    missing = client.get("/api/payment/999999")
+    assert missing.status_code == 404
+    assert missing.json()["code"] == "NOT_FOUND"
+
+    invalid = client.get("/api/payment/not-an-integer")
+    assert invalid.status_code == 400
+    assert invalid.json()["code"] == "VALIDATION_ERROR"
+
+
+def test_put_failed_payment_updates_allowed_fields(client):
+    created = client.post(
+        "/api/payment",
+        json={"bookingId": 902, "amount": 0, "method": "MOMO"},
+    ).json()["data"]
+
+    response = client.put(
+        f"/api/payment/{created['id']}",
+        json={"amount": 90000, "method": "cash"},
+    )
+    assert response.status_code == 200
+    updated = response.json()["data"]
+    assert updated["id"] == created["id"]
+    assert updated["bookingId"] == created["bookingId"]
+    assert updated["amount"] == 90000
+    assert updated["method"] == "CASH"
+    assert updated["status"] == "FAILED"
+    assert updated["paidAt"] == created["paidAt"]
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [{}, {"status": "PAID"}, {"bookingId": 999}, {"amount": True}, {"method": ""}],
+)
+def test_put_payment_rejects_invalid_fields(client, payload):
+    created = client.post(
+        "/api/payment",
+        json={"bookingId": 903, "amount": 0, "method": "MOMO"},
+    ).json()["data"]
+    response = client.put(f"/api/payment/{created['id']}", json=payload)
+    assert response.status_code == 400
+    assert response.json()["code"] == "VALIDATION_ERROR"
+
+
+def test_put_payment_returns_404_for_missing_transaction(client):
+    response = client.put("/api/payment/999999", json={"amount": 1})
+    assert response.status_code == 404
+    assert response.json()["code"] == "NOT_FOUND"
+
+
+def test_paid_payment_cannot_be_updated_or_deleted(client):
+    created = client.post(
+        "/api/payment",
+        json={"bookingId": 904, "amount": 90000, "method": "MOMO"},
+    ).json()["data"]
+
+    update = client.put(f"/api/payment/{created['id']}", json={"amount": 1})
+    delete = client.delete(f"/api/payment/{created['id']}")
+    assert update.status_code == delete.status_code == 409
+    assert update.json()["code"] == delete.json()["code"] == "PAYMENT_NOT_MUTABLE"
+    assert client.get(f"/api/payment/{created['id']}").status_code == 200
+
+
+def test_payment_with_active_otp_cannot_be_updated_or_deleted(client):
+    created = client.post(
+        "/api/payment",
+        json={"bookingId": 905, "amount": 0, "method": "MOMO"},
+    ).json()["data"]
+    assert client.post("/api/payment/otp", json={"bookingId": 905}).status_code == 201
+
+    update = client.put(f"/api/payment/{created['id']}", json={"amount": 1})
+    delete = client.delete(f"/api/payment/{created['id']}")
+    assert update.status_code == delete.status_code == 409
+    assert update.json()["code"] == delete.json()["code"] == "PAYMENT_NOT_MUTABLE"
+
+
+def test_vnpay_transaction_cannot_be_updated_or_deleted(client):
+    created = client.post(
+        "/api/payment",
+        json={"bookingId": 906, "amount": 0, "method": "VNPAY"},
+    ).json()["data"]
+
+    update = client.put(f"/api/payment/{created['id']}", json={"amount": 1})
+    delete = client.delete(f"/api/payment/{created['id']}")
+    assert update.status_code == delete.status_code == 409
+    assert update.json()["code"] == delete.json()["code"] == "PAYMENT_NOT_MUTABLE"
+
+
+def test_idempotent_payment_cannot_be_mutated_or_deleted(client):
+    created = client.post(
+        "/api/payment",
+        json={"bookingId": 907, "amount": 0, "method": "MOMO"},
+        headers={"Idempotency-Key": "failed-payment-907"},
+    ).json()["data"]
+
+    update = client.put(f"/api/payment/{created['id']}", json={"amount": 1})
+    delete = client.delete(f"/api/payment/{created['id']}")
+    assert update.status_code == delete.status_code == 409
+    assert update.json()["code"] == delete.json()["code"] == "PAYMENT_NOT_MUTABLE"
+    replay = client.post(
+        "/api/payment",
+        json={"bookingId": 907, "amount": 0, "method": "MOMO"},
+        headers={"Idempotency-Key": "failed-payment-907"},
+    )
+    assert replay.status_code == 201
+    assert replay.json() == {"status": "success", "data": created}
+
+
+def test_delete_failed_payment_is_hard_delete_and_missing_is_404(client):
+    created = client.post(
+        "/api/payment",
+        json={"bookingId": 908, "amount": 0, "method": "MOMO"},
+    ).json()["data"]
+
+    deleted = client.delete(f"/api/payment/{created['id']}")
+    assert deleted.status_code == 200
+    assert deleted.json() == {
+        "status": "success",
+        "data": {"id": created["id"], "deleted": True},
+    }
+    assert client.get(f"/api/payment/{created['id']}").status_code == 404
+    assert client.delete(f"/api/payment/{created['id']}").status_code == 404
+
+
+def test_payment_crud_is_documented_in_openapi(client):
+    paths = client.get("/openapi.json").json()["paths"]
+    assert set(paths["/api/payment/{id}"]) == {"get", "put", "delete"}
+    assert "PaymentUpdateRequest" in str(paths["/api/payment/{id}"]["put"]["requestBody"])
+    assert client.get("/docs").status_code == 200
+
+
 @pytest.mark.parametrize("booking_id", ["abc", "0", "-1", "1.0", "999999999999999999999"])
 def test_invalid_booking_filter(client, booking_id):
     response = client.get("/api/payment", params={"bookingId": booking_id})
