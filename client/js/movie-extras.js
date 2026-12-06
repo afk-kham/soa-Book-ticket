@@ -11,6 +11,7 @@
     root.MOVIE_EXTRAS = exp.MOVIE_EXTRAS;
     root.mergeMovieExtras = exp.mergeMovieExtras;
     root.normalizeMovieKey = exp.normalizeMovieKey;
+    root.getMovieExtra = exp.getMovieExtra;
   }
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
@@ -326,7 +327,11 @@
     // Ưu tiên poster cục bộ theo slug, tiếp theo là poster của API, rồi remote fallback
     var posterUrl = extra
       ? extra.posterUrl
-      : (apiMovie.poster ? (apiMovie.poster.indexOf("/") >= 0 ? apiMovie.poster : "img/posters/" + apiMovie.poster) : null);
+      : (apiMovie.poster
+          ? (apiMovie.poster.indexOf("/") >= 0
+              ? apiMovie.poster
+              : (/\.svg$/i.test(apiMovie.poster) ? "img/posters/" + apiMovie.poster : "assets/posters/" + apiMovie.poster))
+          : null);
 
     var backdropUrl = extra ? extra.backdropUrl : null;
 
@@ -354,9 +359,15 @@
     };
   }
 
+  function getMovieExtra(title) {
+    if (!title) return null;
+    return LOOKUP_MAP[normalizeKey(title)] || null;
+  }
+
   return {
     MOVIE_EXTRAS: MOVIE_EXTRAS,
     mergeMovieExtras: mergeMovieExtras,
-    normalizeMovieKey: normalizeKey
+    normalizeMovieKey: normalizeKey,
+    getMovieExtra: getMovieExtra
   };
 });

@@ -1145,7 +1145,7 @@ main#view {
   z-index: 1;
 }
 .poster-fallback-info .poster-emoji { font-size: 36px; margin-bottom: 8px; }
-.poster-fallback-info .poster-title { font-size: 14px; font-weight: 700; color: #fff; }
+.poster-fallback-info .poster-title { font-size: 14px; font-weight: 700; color: var(--cinema-text); }
 
 .poster.sm {
   width: 72px;
@@ -1842,6 +1842,7 @@ main#view {
 .time-btn {
   display: flex;
   flex-direction: column;
+  gap: 4px;
   padding: 12px 14px;
   border-radius: 10px;
   background: var(--cinema-surface-2);
@@ -1849,6 +1850,7 @@ main#view {
   cursor: pointer;
   transition: all 0.15s ease;
   text-align: left;
+  color: var(--cinema-text);
 }
 .time-btn:hover:not(:disabled) {
   border-color: var(--cinema-gold);
@@ -1864,33 +1866,11 @@ main#view {
 .time-btn .seats { font-size: 11px; font-style: normal; font-weight: 600; color: var(--cinema-ok); }
 .time-btn .seats.low { color: var(--cinema-warn); }
 .time-btn .seats.out { color: var(--cinema-err); }
-
-  gap: 12px;
-}
-.time-btn {
-  background: var(--cinema-surface-2);
-  border: 1px solid var(--cinema-border);
-  border-radius: 10px;
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  cursor: pointer;
-  text-align: left;
-  transition: all 0.15s ease;
-  color: var(--cinema-text);
-}
-.time-btn:hover:not(:disabled) {
-  border-color: var(--cinema-gold);
-  background: var(--cinema-surface-3);
-  transform: translateY(-2px);
-}
 .time-btn b { font-size: 17px; color: #fff; }
 .time-btn span { font-size: 12px; color: var(--cinema-text-muted); }
 .time-btn .seats-tag { font-size: 11px; font-weight: 600; color: var(--cinema-ok); }
 .time-btn .seats-tag.low { color: var(--cinema-warn); }
 .time-btn .seats-tag.out { color: var(--cinema-err); }
-.time-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* =============================================================================
    5. SƠ ĐỒ CHỌN GHẾ (#/book/{movieId}/{showtimeId})
@@ -2427,7 +2407,7 @@ html, body {
     gap: 10px;
     flex-wrap: wrap;
   }
-  .hero-slide {
+  .hero-slide, .carousel-slide {
     padding: 20px;
     min-height: auto;
   }
@@ -2435,8 +2415,12 @@ html, body {
     grid-template-columns: 1fr;
     gap: 16px;
   }
-  .hero-slide-in .slide-poster {
+  .hero-slide-in .slide-poster, .slide-poster-wrap {
     display: none;
+  }
+  .carousel-indicators-bar {
+    left: 20px;
+    bottom: 12px;
   }
   .slide-content h1 {
     font-size: clamp(22px, 6vw, 28px);
@@ -2482,7 +2466,7 @@ html, body {
   }
   .hold-countdown-card {
     position: sticky;
-    top: 64px;
+    top: calc(var(--soa-nav-h, 62px) + 8px);
     z-index: 15;
   }
   input.form-control,
@@ -2559,7 +2543,7 @@ html, body {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
-  .topbar, footer, .cinema-footer, .ticket-actions, .steps, .soa-stepper, #toasts, .btn, .reg-actions, .reg-sidebar, .back {
+  .topbar, footer, .cinema-footer, .ticket-actions, .steps, .soa-stepper, #toasts, #toastContainer, .btn, .reg-actions, .reg-sidebar, .back {
     display: none !important;
   }
   main#view {
@@ -2644,6 +2628,12 @@ html, body {
     color: #0f172a !important;
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+  .reg-card-body {
+    color: #1e293b !important;
+  }
+  .eticket-movie-title, .eticket-card .text-warning, .stub-code {
+    color: #0f172a !important;
   }
 }
 

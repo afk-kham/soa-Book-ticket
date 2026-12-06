@@ -131,7 +131,7 @@
       var err = new Error(msgText);
       err.code = code;
       err.httpStatus = res.status;
-      if (code === "UNAUTHORIZED" && svc === "booking" && user) {  // token hết hạn/không hợp lệ: đăng nhập lại
+      if (code === "UNAUTHORIZED" && svc === "booking" && user && !tokenOverride && !/^#\/confirm-pay\//.test(location.hash)) {  // token hết hạn/không hợp lệ: đăng nhập lại
         sessionStorage.removeItem("soa.user");
         user = null;
         sessionStorage.setItem("soa.expired", "1");
@@ -255,7 +255,9 @@
         var fn = p.replace(/^.*[\\/]/, "");
         if (/^[\w.-]+$/.test(fn)) {
           list.push((window.POSTER_DIR || "assets/posters/") + fn);
+          list.push("assets/posters/" + fn);
           list.push("img/posters/" + fn);
+          list.push("img/posters/" + fn.replace(/\.(jpe?g|png|webp)$/i, ".svg"));
           list.push("assets/posters/" + fn.replace(/\.(jpe?g|png|webp)$/i, ".svg"));
         }
       }
@@ -367,19 +369,19 @@
     if (!modalBody) return;
     var bgStyle = backdropUrl
       ? 'background: linear-gradient(rgba(10,12,19,0.88), rgba(10,12,19,0.96)), url(\'' + esc(backdropUrl) + '\') center/cover;'
-      : 'background: var(--cinema-surface-1);';
+      : 'background: #0a0c13;';
     modalBody.innerHTML =
-      '<div class="d-flex flex-column align-items-center justify-content-center p-4 text-center w-100 h-100" style="' + bgStyle + '">' +
+      '<div class="d-flex flex-column align-items-center justify-content-center p-4 text-center w-100 h-100 text-light" style="' + bgStyle + '">' +
       '<i class="bi bi-shield-lock-fill text-warning fs-1 mb-2"></i>' +
       '<h5 class="text-white mb-2">' + esc(title) + '</h5>' +
-      '<p class="text-secondary small mb-4" style="max-width: 440px;">' +
+      '<p class="small mb-4" style="max-width: 440px; color: #cbd5e1;">' +
       'Không thể phát trực tiếp trailer phim này do cài đặt bản quyền hoặc giới hạn nhúng của nhà phát hành.' +
       '</p>' +
       '<div class="d-flex gap-2 flex-wrap justify-content-center">' +
       '<a href="https://www.youtube.com/watch?v=' + encodeURIComponent(youtubeId) + '" target="_blank" rel="noopener noreferrer" class="btn btn-danger px-4 py-2">' +
       '<i class="bi bi-youtube me-2"></i>Mở xem trên YouTube ↗' +
       '</a>' +
-      '<a href="https://www.youtube.com/results?search_query=' + encodeURIComponent(title + ' trailer chính thức') + '" target="_blank" rel="noopener noreferrer" class="btn btn-outline-light px-4 py-2">' +
+      '<a href="https://www.youtube.com/results?search_query=' + encodeURIComponent(title + ' trailer chính thức') + '" target="_blank" rel="noopener noreferrer" class="btn px-4 py-2" style="border: 1px solid rgba(255,255,255,0.45); color: #ffffff; background: rgba(255,255,255,0.08);">' +
       '<i class="bi bi-search me-2"></i>Tìm trailer trên YouTube ↗' +
       '</a>' +
       '</div>' +
@@ -446,7 +448,9 @@
     stopAndCleanTrailer();
 
     var extra = null;
-    if (window.MOVIE_EXTRAS) {
+    if (window.getMovieExtra) {
+      extra = window.getMovieExtra(title);
+    } else if (window.MOVIE_EXTRAS) {
       var norm = String(title || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
       extra = window.MOVIE_EXTRAS[norm] || null;
     }
@@ -683,8 +687,8 @@
     $("#account").innerHTML = '<div class="d-flex align-items-center gap-2">' + themeBtn + (user
       ? '<div class="dropdown">' +
       '<button class="user-chip dropdown-toggle btn btn-link text-decoration-none p-0" id="userMenuBtn" data-bs-toggle="dropdown" aria-expanded="false">' +
-      '<span class="avatar">' + esc(user.username.charAt(0).toUpperCase()) + "</span>" +
-      '<span class="name">' + esc(user.username) + "</span>" +
+      '<span class="avatar">' + esc((user.username || "U").charAt(0).toUpperCase()) + "</span>" +
+      '<span class="name">' + esc(user.username || "") + "</span>" +
       "</button>" +
       '<ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="userMenuBtn">' +
       '<li><a class="dropdown-item" href="#/account"><i class="bi bi-person-circle me-2 text-warning"></i>Thông tin tài khoản</a></li>' +
@@ -1057,6 +1061,7 @@
       else if (e.key === "ArrowRight") nextSlide();
     }
     window.addEventListener("keydown", handleKey);
+    onLeave(function () { window.removeEventListener("keydown", handleKey); });
 
     // Touch swipe navigation for mobile
     var touchStartX = 0, touchEndX = 0;
@@ -1288,7 +1293,7 @@
     show(
       backLink + steps(1) +
       (mine ? '<div class="alert alert-warning d-flex align-items-center gap-3 mb-4"><i class="bi bi-hourglass-split fs-4"></i><div>' +
-        'Bạn đang giữ ghế <b>' + esc(mine.seats.join(", ")) + '</b> cho suất này (đơn ' + code(mine) + ') nhưng chưa thanh toán. ' +
+        'Bạn đang giữ ghế <b>' + esc((Array.isArray(mine.seats) ? mine.seats : []).join(", ")) + '</b> cho suất này (đơn ' + code(mine) + ') nhưng chưa thanh toán. ' +
         '<a class="btn btn-warning btn-sm ms-2" href="#/pay/' + mine.id + '">Tiếp tục thanh toán</a></div></div>' : "") +
 
       '<div class="book booking-layout">' +
@@ -1401,7 +1406,7 @@
         toast("Ghế " + lost.join(", ") + " vừa có khách khác đặt trước", "err");
       }
 
-      if (!upcoming(st)) { book(movieId, stId); return; }
+      if (!upcoming(st)) { leave(); book(movieId, stId); return; }
       paint();
     }
 
@@ -1428,10 +1433,12 @@
         location.hash = "#/pay/" + r.id;
       } catch (e) {
         if (e.code === "SEAT_TAKEN") {
+          leave();
           book(movieId, stId, e.message + ". Sơ đồ ghế đã được cập nhật, vui lòng chọn lại.");
           return;
         }
         if (e.code === "SHOWTIME_CLOSED") {
+          leave();
           book(movieId, stId);
           return;
         }
@@ -1475,7 +1482,7 @@
       "</div>" +
       "</div>" +
       (w ? '<div class="soa-info-row"><span class="soa-info-label">Suất chiếu</span><b class="soa-info-value">' + w.hm + " · " + dayLabel(w.date) + " " + w.dm + '</b></div><div class="soa-info-row"><span class="soa-info-label">Phòng chiếu</span><b class="soa-info-value">Phòng ' + esc(st.room) + "</b></div>" : "") +
-      '<div class="soa-info-row"><span class="soa-info-label">Ghế đặt</span><b class="soa-info-value">' + esc(b.seats.join(", ")) + '</b></div>' +
+      '<div class="soa-info-row"><span class="soa-info-label">Ghế đặt</span><b class="soa-info-value">' + esc((Array.isArray(b.seats) ? b.seats : []).join(", ")) + '</b></div>' +
       '<div class="soa-info-row"><span class="soa-info-label">Đơn giá</span><b class="soa-info-value">' + money(unitPriceOf(b)) + ' / ghế</b></div>' +
       '<div class="soa-info-row"><span class="soa-info-label">Mã đặt vé</span><b class="soa-info-value text-warning font-monospace">' + code(b) + "</b></div>" +
       '<div class="total-box pt-3 border-top border-secondary border-opacity-50 mt-2 mb-3">' +
@@ -1848,7 +1855,13 @@
         $("#cpLoginForm").onsubmit = async function (ev) {
           ev.preventDefault();
           var u = $("#cpUser").value.trim(), pw = $("#cpPass").value, errBox = $("#cpLoginErr");
+          var lbtn = $("#cpLoginBtn"), origLabel = lbtn ? lbtn.innerHTML : "";
           if (!u || !pw) { errBox.innerHTML = '<div class="alert alert-danger py-2 small">Vui lòng nhập đủ tên đăng nhập và mật khẩu.</div>'; return; }
+          if (lbtn) {
+            lbtn.disabled = true;
+            lbtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span> Đang đăng nhập...';
+          }
+          errBox.innerHTML = "";
           try {
             var res = await call("user", "POST", "/api/login", { username: u, password: pw });
             user = res.user;
@@ -1858,6 +1871,10 @@
             confirmPay(id);
           } catch (le) {
             errBox.innerHTML = '<div class="alert alert-danger py-2 small">⚠ ' + esc(le.message) + "</div>";
+            if (lbtn) {
+              lbtn.disabled = false;
+              lbtn.innerHTML = origLabel;
+            }
           }
         };
         return;
@@ -1922,7 +1939,7 @@
       "</div>" +
       "</div>" +
       '<div class="soa-info-row"><span class="soa-info-label">Mã đặt vé</span><b class="soa-info-value text-warning font-monospace">' + code(b) + "</b></div>" +
-      '<div class="soa-info-row"><span class="soa-info-label">Ghế đã chọn</span><b class="soa-info-value text-warning">' + esc(b.seats.join(", ")) + "</b></div>" +
+      '<div class="soa-info-row"><span class="soa-info-label">Ghế đã chọn</span><b class="soa-info-value text-warning">' + esc((Array.isArray(b.seats) ? b.seats : []).join(", ")) + "</b></div>" +
       '<div class="soa-info-row"><span class="soa-info-label">Tổng thanh toán</span><b class="soa-info-value fs-4 text-warning">' + money(b.totalPrice) + "</b></div>" +
       '<div class="text-start mt-3" id="cpOtpWrap">' + (requireOtp ? otpHtml() : "") + "</div>" +
       '<div id="confirmErr" class="mt-3"></div>' +
@@ -2144,7 +2161,7 @@
       '<div class="soa-info-row"><span class="soa-info-label">Rạp chiếu</span><b class="soa-info-value">' + esc(st.cinema || "—") + "</b></div>" +
       '<div class="soa-info-row"><span class="soa-info-label">Phòng chiếu</span><b class="soa-info-value">Phòng ' + esc(st.room || "—") + "</b></div>" +
       '<div class="soa-info-row"><span class="soa-info-label">Suất chiếu</span><b class="soa-info-value text-warning">' + esc(st.time ? w.full : "—") + "</b></div>" +
-      '<div class="soa-info-row"><span class="soa-info-label">Ghế (' + b.seats.length + ' vé)</span><b class="soa-info-value text-warning fs-5">' + esc(b.seats.join(", ")) + "</b></div>" +
+      '<div class="soa-info-row"><span class="soa-info-label">Ghế (' + (Array.isArray(b.seats) ? b.seats.length : 0) + ' vé)</span><b class="soa-info-value text-warning fs-5">' + esc((Array.isArray(b.seats) ? b.seats : []).join(", ")) + "</b></div>" +
       '<div class="soa-info-row"><span class="soa-info-label">Đơn giá</span><b class="soa-info-value">' + money(unitPriceOf(b)) + " / ghế</b></div>" +
       '<div class="soa-info-row"><span class="soa-info-label">Tổng thanh toán</span><b class="soa-info-value">' + money(b.totalPrice) + "</b></div>" +
       '<div class="soa-info-row"><span class="soa-info-label">Phương thức</span><b class="soa-info-value">' + esc(pm ? pm.label : "Chuyển khoản") + "</b></div>" +
@@ -2314,8 +2331,8 @@
           '<h3 class="trow-title fs-5 mb-1">' + esc(mv.title) + "</h3>" +
           '<div class="trow-line text-secondary small d-flex flex-wrap gap-3 my-1">' +
           (s ? '<span><i class="bi bi-geo-alt-fill text-danger me-1"></i>' + esc(s.cinema) + " · Phòng " + esc(s.room) + "</span>" +
-            '<span><i class="bi bi-calendar3 me-1"></i>' + w.hm + " · " + w.dm + "/" + s.time.slice(0, 4) + "</span>" : "") +
-          '<span><i class="bi bi-person-badge-fill me-1"></i>Ghế: ' + esc(b.seats.join(", ")) + "</span>" +
+            '<span><i class="bi bi-calendar3 me-1"></i>' + w.hm + " · " + w.dm + "/" + esc(String(s.time || "").slice(0, 4)) + "</span>" : "") +
+          '<span><i class="bi bi-person-badge-fill me-1"></i>Ghế: ' + esc((Array.isArray(b.seats) ? b.seats : []).join(", ")) + "</span>" +
           "</div>" +
           '<div class="text-secondary small font-monospace mt-1">Mã đặt vé: <b class="text-warning">' + code(b) + "</b> · Đặt lúc: " + esc(when(b.createdAt).full) + "</div>" +
           "</div>" +
@@ -2461,8 +2478,13 @@
 
     $("#auth").onsubmit = async function (ev) {
       ev.preventDefault();
-      var u = $("#u").value.trim(), p = $("#p").value, err = $("#err"), btn = $("#go"), label = btn.textContent;
-      var problem = !u ? "Vui lòng nhập tên đăng nhập." : !p ? "Vui lòng nhập mật khẩu." : reg && p.length < 6 ? "Mật khẩu cần ít nhất 6 ký tự." : reg && !($("#e") && $("#e").value.trim()) ? "Vui lòng nhập email để nhận mã OTP thanh toán." : "";
+      var u = $("#u").value.trim(), p = $("#p").value, eVal = $("#e") ? $("#e").value.trim() : "", err = $("#err"), btn = $("#go"), label = btn.textContent;
+      var problem = !u ? "Vui lòng nhập tên đăng nhập."
+        : !p ? "Vui lòng nhập mật khẩu."
+        : reg && p.length < 6 ? "Mật khẩu cần ít nhất 6 ký tự."
+        : reg && !eVal ? "Vui lòng nhập email để nhận mã OTP thanh toán."
+        : reg && (eVal.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(eVal)) ? "Email không hợp lệ hoặc vượt quá 100 ký tự."
+        : "";
 
       if (problem) {
         err.innerHTML = '<div class="alert alert-danger py-2 px-3 small mb-3">⚠ ' + problem + "</div>";

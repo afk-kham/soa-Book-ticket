@@ -54,8 +54,8 @@ Admin.crudPage({
       render: function (r) {
         var extra = window.mergeMovieExtras ? window.mergeMovieExtras(r) : null;
         if (extra && extra.youtubeId) {
-          return '<button class="btn btn-sm btn-outline-danger py-0 px-2 d-inline-flex align-items-center gap-1" onclick="Admin.openTrailer(\'' +
-            Admin.esc(r.title).replace(/'/g, "\\'") + '\', \'' + Admin.esc(extra.youtubeId) + '\')"><i class="bi bi-play-circle-fill"></i> Xem</button>';
+          return '<button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 d-inline-flex align-items-center gap-1" data-trailer-title="' +
+            Admin.esc(r.title) + '" data-trailer-id="' + Admin.esc(extra.youtubeId) + '"><i class="bi bi-play-circle-fill"></i> Xem</button>';
         }
         return '<span class="text-secondary small">—</span>';
       }
@@ -69,14 +69,12 @@ Admin.crudPage({
       { name: "title", label: "Tên phim", required: true, placeholder: "VD: Inception" },
       { name: "genre", label: "Thể loại", required: true, placeholder: "VD: Hành động, Viễn tưởng", hint: "Có thể nhập nhiều thể loại, phân cách bằng dấu phẩy" },
       { name: "duration", label: "Thời lượng (phút)", type: "number", required: true, min: 1, placeholder: "VD: 120" },
-      { name: "poster", label: "Tên tệp áp phích hoặc URL ảnh", placeholder: "poster1.jpg hoặc https://...", hint: "Tệp trong thư mục assets/posters/ hoặc URL ảnh trực tuyến" },
-      { name: "trailer", label: "Trailer YouTube (URL hoặc ID)", placeholder: "https://www.youtube.com/watch?v=... hoặc YoHD9XEInc0", hint: "Hệ thống tự động trích xuất mã video 11 ký tự" }
+      { name: "poster", label: "Tên tệp áp phích hoặc URL ảnh", placeholder: "poster1.jpg hoặc https://...", hint: "Tệp trong thư mục assets/posters/ hoặc URL ảnh trực tuyến" }
     ];
   },
   onRender: function (form, row) {
     var genreInp = form.elements["genre"];
     var posterInp = form.elements["poster"];
-    var trailerInp = form.elements["trailer"];
 
     // Gợi ý chips thể loại nhanh
     if (genreInp) {
@@ -132,31 +130,16 @@ Admin.crudPage({
       posterInp.oninput = updatePosterPreview;
       updatePosterPreview();
     }
-
-    // Tự động chuẩn hóa trailer URL khi dán
-    if (trailerInp) {
-      trailerInp.onblur = function () {
-        var val = trailerInp.value.trim();
-        var m = val.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
-        if (m) trailerInp.value = m[1];
-      };
-    }
   },
   toForm: function (r) {
-    var extra = window.mergeMovieExtras ? window.mergeMovieExtras(r) : null;
     return {
       title: r.title,
       genre: r.genre,
       duration: r.duration,
-      poster: r.poster || "",
-      trailer: extra && extra.youtubeId ? extra.youtubeId : ""
+      poster: r.poster || ""
     };
   },
   toPayload: function (d) {
-    var ytVal = d.trailer ? d.trailer.trim() : "";
-    var m = ytVal.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
-    var ytId = m ? m[1] : ytVal;
-
     return {
       title: d.title.trim(),
       genre: d.genre.trim(),
@@ -164,6 +147,13 @@ Admin.crudPage({
       poster: d.poster.trim()
     };
   }
+});
+
+document.getElementById("list").addEventListener("click", function (ev) {
+  var btn = ev.target.closest("[data-trailer-id]");
+  if (!btn) return;
+  ev.stopPropagation();
+  Admin.openTrailer(btn.getAttribute("data-trailer-title") || "", btn.getAttribute("data-trailer-id"));
 });
 </script>
 </body>

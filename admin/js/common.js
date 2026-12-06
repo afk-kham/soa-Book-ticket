@@ -282,13 +282,10 @@
     if (window.bootstrap) {
       if (!adminTrailerModalInstance) {
         adminTrailerModalInstance = new bootstrap.Modal(el);
-        el.addEventListener("hidden.bs.modal", function () {
-          if (iframe) iframe.src = "";
-        });
       }
       adminTrailerModalInstance.show();
     } else {
-      el.classList.add("open");
+      el.classList.add("show", "d-block");
     }
   }
 
@@ -723,7 +720,7 @@
           toast("Đã xóa " + cfg.noun + " #" + db.dataset.del);
           load();
         } catch (e) {
-          if (e.code === "CONFLICT" || e.status === 409 || (e.message && (e.message.indexOf("foreign") >= 0 || e.message.indexOf("ràng buộc") >= 0 || e.message.indexOf("khóa ngoại") >= 0))) {
+          if (e.code === "CONFLICT" || e.httpStatus === 409 || (e.message && (e.message.indexOf("foreign") >= 0 || e.message.indexOf("ràng buộc") >= 0 || e.message.indexOf("khóa ngoại") >= 0))) {
             toast("Không thể xóa " + cfg.noun + " này vì đang có dữ liệu ràng buộc (suất chiếu hoặc vé đã bán). Vui lòng xóa các mục liên quan trước.", "error");
           } else {
             toast(e.message, "error");

@@ -89,7 +89,7 @@ async function data() {
   var movies = all[0], sts = all[1], users = all[2], bks = all[3];
   var na = '<span style="color:var(--cinema-text-muted)">—</span>', off = function () { return "Tạm thời không tải được"; };
   var paid = (bks || []).filter(function (b) { return b.status === "PAID"; });
-  var revenue = paid.reduce(function (t, b) { return t + b.totalPrice; }, 0);
+  var revenue = paid.reduce(function (t, b) { return t + Number(b.totalPrice || 0); }, 0);
   var soon = (sts || []).filter(function (s) { return new Date(String(s.time).replace(" ", "T")) > new Date(); }).length;
 
   Admin.stats(document.getElementById("kpi"), [

@@ -40,7 +40,7 @@ async function load() {
       { label: "Tổng giao dịch" + (b ? " (đang lọc)" : ""), value: rows.length },
       { label: "Thành công", value: paid.length, hint: rows.length ? Math.round(paid.length / rows.length * 100) + "% tổng số" : "" },
       { label: "Thất bại", value: rows.length - paid.length },
-      { label: "Tổng tiền thu", value: Admin.money(paid.reduce(function (t, r) { return t + r.amount; }, 0)), hint: top ? "Ưa chuộng: " + Admin.methodLabel(top) : "" }
+      { label: "Tổng tiền thu", value: Admin.money(paid.reduce(function (t, r) { return t + Number(r.amount || 0); }, 0)), hint: top ? "Ưa chuộng: " + Admin.methodLabel(top) : "" }
     ]);
 
     Admin.table(list, [

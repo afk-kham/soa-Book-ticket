@@ -182,8 +182,12 @@
     opts = opts || {};
     var q = encode(text, opts.ecl), m = opts.margin == null ? 2 : opts.margin, s = q.size + m * 2, d = "";
     for (var y = 0; y < q.size; y++) for (var x = 0; x < q.size; x++) if (q.modules[y][x]) d += "M" + (x + m) + " " + (y + m) + "h1v1h-1z";
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + s + " " + s + '" shape-rendering="crispEdges" role="img" aria-label="' + (opts.label || "Mã QR") + '">' +
-      '<rect width="' + s + '" height="' + s + '" fill="#fff"/><path d="' + d + '" fill="' + (opts.color || "#000") + '"/></svg>';
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + s + " " + s + '" shape-rendering="crispEdges" role="img" aria-label="' + escAttr(opts.label || "Mã QR") + '">' +
+      '<rect width="' + s + '" height="' + s + '" fill="#fff"/><path d="' + d + '" fill="' + escAttr(opts.color || "#000") + '"/></svg>';
+  }
+
+  function escAttr(v) {
+    return String(v || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
 
   // ---- VietQR (chuẩn EMVCo / NAPAS 247): ứng dụng ngân hàng quét là điền sẵn người nhận, số tiền, nội dung

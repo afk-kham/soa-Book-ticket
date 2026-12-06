@@ -18,7 +18,7 @@
 <script src="../js/config.js?v=20261103"></script>
 <script src="../js/common.js?v=20261103"></script>
 <script>
-Admin.shell("notification", "Nhật ký thông báo", "Quản lý và theo dõi nhật ký email, tin nhắn xác nhận gửi cho khách hàng");
+Admin.shell("notification", "Nhật ký thông báo", "Quản lý và theo dõi nhật ký email xác nhận và mã OTP gửi cho khách hàng");
 
 document.getElementById("page-actions").innerHTML =
   '<button class="secondary" id="btn-reload"><i class="bi bi-arrow-clockwise me-1"></i> Làm mới</button>' +
@@ -41,8 +41,7 @@ async function load() {
 
     Admin.stats(document.getElementById("stats"), [
       { label: "Tổng thông báo", value: currentLogs.length },
-      { label: "Qua Email", value: ch.EMAIL || 0, hint: "Thư điện tử xác nhận" },
-      { label: "Qua SMS", value: ch.SMS || 0, hint: "Tin nhắn điện thoại" },
+      { label: "Qua Email", value: ch.EMAIL || 0, hint: "Thư điện tử xác nhận & OTP" },
       { label: "Khách nhận", value: Object.keys(people).length }
     ]);
 
@@ -85,10 +84,9 @@ document.getElementById("list").addEventListener("click", async function (ev) {
           name: "channel",
           label: "Kênh gửi",
           type: "select",
-          value: target.channel,
+          value: "EMAIL",
           options: [
-            { value: "EMAIL", label: "EMAIL" },
-            { value: "SMS", label: "SMS" }
+            { value: "EMAIL", label: "EMAIL" }
           ]
         },
         { name: "message", label: "Nội dung thông báo", value: target.message, required: true, placeholder: "Nội dung gửi cho khách..." }
@@ -108,7 +106,7 @@ document.getElementById("list").addEventListener("click", async function (ev) {
 
   if (db) {
     var delId = db.getAttribute("data-del-log");
-    if (confirm("Xóa nhật ký thông báo #" + delId + "? Thao tác này không hoàn tác được.")) {
+    if (await Admin.confirmBox("Xóa nhật ký thông báo #" + delId + "? Thao tác này không hoàn tác được.", "Xóa ngay")) {
       try {
         await Admin.api("notification", "DELETE", "/api/notify/logs/" + delId);
         Admin.toast("Đã xóa nhật ký thông báo #" + delId);
@@ -126,12 +124,12 @@ document.getElementById("btn-reload").onclick = load;
 document.getElementById("btn-send").onclick = function () {
   Admin.openForm({
     title: "Gửi thông báo mô phỏng",
-    subtitle: "Gửi thử nghiệm — chỉ ghi vào nhật ký mô phỏng, không gửi email/SMS thật.",
+    subtitle: "Gửi thử nghiệm — chỉ ghi vào nhật ký mô phỏng, không gửi email thật.",
     submitLabel: "Gửi thông báo",
     fields: [
       { name: "username", label: "Tài khoản nhận", required: true, value: "user1", placeholder: "user1" },
       { name: "bookingId", label: "Mã đơn đặt vé", type: "number", required: true, min: 1, value: 1 },
-      { name: "channel", label: "Kênh gửi", type: "select", options: ["EMAIL", "SMS"] }
+      { name: "channel", label: "Kênh gửi", type: "select", options: ["EMAIL"] }
     ],
     onSubmit: async function (d) {
       await Admin.api("notification", "POST", "/api/notify", {
@@ -154,7 +152,7 @@ document.getElementById("btn-create").onclick = function () {
     fields: [
       { name: "username", label: "Tài khoản nhận", required: true, placeholder: "VD: user1" },
       { name: "bookingId", label: "Mã đơn đặt vé", type: "number", required: true, min: 1, placeholder: "VD: 1" },
-      { name: "channel", label: "Kênh gửi", type: "select", options: ["EMAIL", "SMS"] },
+      { name: "channel", label: "Kênh gửi", type: "select", options: ["EMAIL"] },
       { name: "message", label: "Nội dung thông báo (để trống để dùng mẫu mặc định)", placeholder: "Nhập nội dung tùy chỉnh..." }
     ],
     onSubmit: async function (d) {

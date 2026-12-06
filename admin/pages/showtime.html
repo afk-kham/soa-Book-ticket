@@ -25,7 +25,7 @@
 <script src="../js/common.js?v=20261103"></script>
 <script>
 Admin.shell("showtime", "Quản lý suất chiếu", "Lịch chiếu phim theo rạp, phòng và khung giờ chiếu tại SOA Cinema");
-var movies = {}, movieObjects = {}, filter = document.getElementById("f-movie");
+var movies = {}, movieObjects = {}, allShowtimes = null, filter = document.getElementById("f-movie");
 
 var page = Admin.crudPage({
   service: "showtime",
@@ -37,6 +37,11 @@ var page = Admin.crudPage({
     return "/api/showtimes" + (filter.value ? "?movieId=" + encodeURIComponent(filter.value) : "");
   },
   beforeLoad: async function () {
+    try {
+      allShowtimes = await Admin.api("showtime", "GET", "/api/showtimes");
+    } catch (e) {
+      allShowtimes = null;
+    }
     if (Object.keys(movies).length) return;
     try {
       var mList = await Admin.api("movie", "GET", "/api/movies");
@@ -85,6 +90,13 @@ var page = Admin.crudPage({
   onRender: function (form, row, rows) {
     var sel = form.elements["movieId"];
     if (!sel) return;
+    if (!Object.keys(movies).length) {
+      var warn = document.createElement("div");
+      warn.className = "alert alert-warning py-2 small mt-2 mb-0";
+      warn.textContent = "Chưa tải được danh sách phim. Vui lòng kiểm tra Movie Service rồi bấm Làm mới.";
+      sel.parentNode.appendChild(warn);
+      return;
+    }
     var preview = document.createElement("div");
     preview.id = "showtime-movie-preview";
     preview.className = "d-flex align-items-center gap-2 p-2 mt-2 rounded border border-secondary";
@@ -122,7 +134,8 @@ var page = Admin.crudPage({
     }
 
     var reqTime = dt.getTime();
-    var conflict = (rows || []).find(function (s) {
+    var checkList = Array.isArray(allShowtimes) ? allShowtimes : (rows || []);
+    var conflict = checkList.find(function (s) {
       var sTime = new Date(String(s.time).replace(" ", "T")).getTime();
       return s.cinema.trim().toLowerCase() === d.cinema.trim().toLowerCase() &&
              s.room.trim().toLowerCase() === d.room.trim().toLowerCase() &&
@@ -138,7 +151,7 @@ var page = Admin.crudPage({
       movieId: Number(d.movieId),
       cinema: d.cinema.trim(),
       room: d.room.trim(),
-      time: d.time.replace("T", " ") + ":00",
+      time: d.time.replace("T", " ").slice(0, 16) + ":00",
       price: Number(d.price)
     };
   }

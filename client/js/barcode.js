@@ -124,7 +124,7 @@
     }
 
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + fullWidth + ' ' + fullHeight + '"' +
-      ' width="100%" height="' + fullHeight + '" class="' + (opts.className || "barcode-svg") + '"' +
+      ' width="100%" height="' + fullHeight + '" class="' + escapeHtml(opts.className || "barcode-svg") + '"' +
       ' style="max-width:' + fullWidth + 'px;background:#ffffff;border-radius:6px;padding:2px;display:block;margin:0 auto"' +
       ' shape-rendering="crispEdges" role="img" aria-label="Mã vạch soát vé: ' + escapeHtml(res.text) + '">' +
       '<rect width="100%" height="100%" fill="#ffffff"/>' +
@@ -134,7 +134,7 @@
   }
 
   function escapeHtml(s) {
-    return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
 
   return {

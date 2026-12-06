@@ -59,9 +59,7 @@ async function lookups() {
 
 async function load() {
   Admin.clearError();
-  var list = document.getElementById("list"), q = [];
-  if (currentStatusFilter) q.push("status=" + currentStatusFilter);
-  if (currentUserFilter) q.push("username=" + encodeURIComponent(currentUserFilter));
+  var list = document.getElementById("list");
   Admin.loading(list);
 
   try {
@@ -88,7 +86,7 @@ async function load() {
 
     Admin.stats(document.getElementById("stats"), [
       { label: "Số đơn" + (currentStatusFilter || currentUserFilter ? " (đang lọc)" : ""), value: rows.length },
-      { label: "Đã thanh toán", value: cnt.PAID, hint: Admin.money(allRows.filter(function (r) { return r.status === "PAID"; }).reduce(function (t, r) { return t + r.totalPrice; }, 0)) },
+      { label: "Đã thanh toán", value: cnt.PAID, hint: Admin.money(allRows.filter(function (r) { return r.status === "PAID"; }).reduce(function (t, r) { return t + Number(r.totalPrice || 0); }, 0)) },
       { label: "Chờ thanh toán", value: cnt.PENDING, hint: "Đang giữ ghế 10 phút" },
       { label: "Đã hủy", value: cnt.CANCELLED, hint: "Khách hủy / hết hạn giữ ghế" }
     ]);
@@ -108,7 +106,7 @@ async function load() {
       {
         label: "Ghế",
         render: function (r) {
-          return '<span class="text-warning fw-semibold">' + (Array.isArray(r.seats) ? r.seats.join(", ") : r.seats) + "</span>";
+          return '<span class="text-warning fw-semibold">' + Admin.esc(Array.isArray(r.seats) ? r.seats.join(", ") : (r.seats || "")) + "</span>";
         }
       },
       { label: "Tổng tiền", align: "num", render: function (r) { return Admin.money(r.totalPrice); } },
@@ -131,9 +129,9 @@ function detail(b) {
   Admin.drawer("Đơn đặt vé #" + b.id, (async function () {
     var r = await Promise.all([
       Admin.tryApi("payment", "/api/payment?bookingId=" + b.id, null),
-      Admin.tryApi("notification", "/api/notify/logs", null)
+      Admin.tryApi("notification", "/api/notify/logs?bookingId=" + encodeURIComponent(b.id), null)
     ]);
-    var pays = r[0], logs = r[1] && r[1].filter(function (l) { return String(l.bookingId) === String(b.id); });
+    var pays = r[0], logs = r[1];
     var m = movies[b.movieId] || { title: "Phim #" + b.movieId };
     var s = shows[b.showtimeId];
     var tl = [['ok', "Tạo đơn, giữ ghế", Admin.fmtTime(b.createdAt)]];
@@ -158,14 +156,13 @@ function detail(b) {
       var cBtn = document.getElementById("drawer-cancel-btn");
       if (cBtn) {
         cBtn.onclick = async function () {
-          if (confirm("Bạn có chắc chắn muốn hủy đơn đặt vé #" + b.id + " và giải phóng ghế cho khách khác?")) {
+          if (await Admin.confirmBox("Bạn có chắc chắn muốn hủy đơn đặt vé #" + b.id + " và giải phóng ghế cho khách khác?", "Hủy đơn ngay")) {
             cBtn.disabled = true;
             cBtn.textContent = "Đang xử lý...";
             try {
               await Admin.api("booking", "POST", "/api/booking/" + b.id + "/cancel", { username: b.username });
               Admin.toast("Đã hủy đơn #" + b.id + " và nhả ghế thành công");
-              var bg = document.getElementById("drawer-bg");
-              if (bg) bg.classList.remove("open");
+              Admin.closeDrawer();
               load();
             } catch (err) {
               Admin.toast(err.message, "error");
