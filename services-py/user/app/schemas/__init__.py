@@ -1,5 +1,6 @@
 """Schema: model Pydantic cho request/response của API (camelCase theo API_CONTRACT)."""
 from app.schemas.user import (
+    Admin2faVerifyRequest,
     CreateUserRequest,
     LoginRequest,
     LoginResponse,
@@ -9,6 +10,7 @@ from app.schemas.user import (
 )
 
 __all__ = [
+    "Admin2faVerifyRequest",
     "CreateUserRequest",
     "LoginRequest",
     "LoginResponse",

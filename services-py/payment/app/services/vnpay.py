@@ -5,12 +5,58 @@ Chỉ tính toán/ghi nhận; không biết HTTP. Giao dịch thành công đư�
 import hashlib
 import hmac
 import re
+import secrets
 import time
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote_plus
 
 from app.core import config
+from app.db.connection import get_connection
 from app.services.payment_service import ServiceError, create_payment
+
+
+def _ensure_vnpay_table(conn) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS vnpay_orders (
+            txn_ref TEXT PRIMARY KEY,
+            booking_id INTEGER NOT NULL,
+            expected_amount INTEGER NOT NULL,
+            used INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL
+        )
+        """
+    )
+
+
+def _record_vnpay_order(txn_ref: str, booking_id: int, expected_amount: int) -> None:
+    with get_connection() as conn:
+        _ensure_vnpay_table(conn)
+        conn.execute(
+            "INSERT INTO vnpay_orders (txn_ref, booking_id, expected_amount, used, created_at) VALUES (?, ?, ?, 0, ?)",
+            (txn_ref, booking_id, expected_amount, int(time.time())),
+        )
+        conn.commit()
+
+
+def _verify_and_consume_vnpay_order(txn_ref: str, amount: int) -> bool:
+    """Nếu txnRef được tạo qua build_payment_url, kiểm tra đúng số tiền và chưa từng dùng."""
+    with get_connection() as conn:
+        _ensure_vnpay_table(conn)
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            "SELECT expected_amount, used FROM vnpay_orders WHERE txn_ref = ?",
+            (txn_ref,),
+        ).fetchone()
+        if row is None:
+            conn.commit()
+            return True
+        if int(row["used"]) != 0 or int(row["expected_amount"]) != amount:
+            conn.rollback()
+            return False
+        conn.execute("UPDATE vnpay_orders SET used = 1 WHERE txn_ref = ?", (txn_ref,))
+        conn.commit()
+        return True
 
 VN_TZ = timezone(timedelta(hours=7))
 _IPV4 = re.compile(r"\d{1,3}(\.\d{1,3}){3}")
@@ -58,7 +104,8 @@ def build_payment_url(booking_id: int, amount: int, client_ip: str, expires_at: 
                                "Đơn sắp hết thời gian giữ ghế nên không thể chuyển sang VNPAY. "
                                "Vui lòng chọn phương thức khác hoặc đặt lại.")
         expire = min(expire, pay_by)
-    txn_ref = f"{booking_id}_{int(time.time())}"
+    txn_ref = f"{booking_id}_{int(time.time())}_{secrets.token_hex(3)}"
+    _record_vnpay_order(txn_ref, booking_id, amount)
     params = {
         "vnp_Version": "2.1.0",
         "vnp_Command": "pay",
@@ -92,14 +139,19 @@ def _process_vnpay_callback(params: dict) -> tuple[int | None, bool, bool]:
     Ném ServiceError("ALREADY_PAID") khi đơn đã được thanh toán trước đó.
     """
     ref = str(params.get("vnp_TxnRef", ""))
-    booking_id = int(ref.split("_")[0]) if re.fullmatch(r"[0-9]+_[0-9]+", ref) else None
+    booking_id = int(ref.split("_")[0]) if re.fullmatch(r"[0-9]+_[0-9]+(?:_[0-9a-f]+)?", ref) else None
     if booking_id is None or not verify_signature(params):
+        return None, False, False
+    tmn = params.get("vnp_TmnCode")
+    if tmn is not None and not hmac.compare_digest(str(tmn), config.VNPAY_TMN_CODE):
         return None, False, False
     if params.get("vnp_ResponseCode") != "00" or params.get("vnp_TransactionStatus", "00") != "00":
         return booking_id, True, False
     try:
         amount = int(params["vnp_Amount"]) // 100
     except (KeyError, TypeError, ValueError):
+        return booking_id, True, False
+    if not _verify_and_consume_vnpay_order(ref, amount):
         return booking_id, True, False
     create_payment(booking_id, amount, "VNPAY")
     return booking_id, True, True

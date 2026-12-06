@@ -418,3 +418,49 @@ def test_jwt_missing_and_forbidden(monkeypatch):
     with pytest.raises(JwtAuthError) as exc:
         verify_authorization_header(f"Bearer {token}", required_role="ADMIN")
     assert exc.value.status_code == 403
+
+
+def test_list_payments_rbac_when_jwt_required(client, monkeypatch):
+    secret = "a" * 32
+    monkeypatch.setattr(config, "JWT_SECRET", secret)
+    monkeypatch.setattr(config, "JWT_REQUIRED", True)
+    monkeypatch.setattr(config, "INTERNAL_KEY", "internal-secret")
+
+    # No token -> 401 UNAUTHORIZED (not 500)
+    r_unauth = client.get("/api/payment")
+    assert r_unauth.status_code == 401
+    assert r_unauth.json()["code"] == "UNAUTHORIZED"
+
+    # USER role -> 403 FORBIDDEN
+    user_tok = make_token(secret, role="USER")
+    r_user = client.get("/api/payment", headers={"Authorization": f"Bearer {user_tok}"})
+    assert r_user.status_code == 403
+    assert r_user.json()["code"] == "FORBIDDEN"
+
+    # ADMIN role -> 200 OK
+    admin_tok = make_token(secret, role="ADMIN")
+    r_admin = client.get("/api/payment", headers={"Authorization": f"Bearer {admin_tok}"})
+    assert r_admin.status_code == 200
+    assert r_admin.json()["status"] == "success"
+
+    # Internal key -> 200 OK
+    r_int = client.get("/api/payment", headers={"X-Internal-Key": "internal-secret"})
+    assert r_int.status_code == 200
+
+
+def test_vnpay_create_rbac_when_jwt_required(client, monkeypatch):
+    secret = "a" * 32
+    monkeypatch.setattr(config, "JWT_SECRET", secret)
+    monkeypatch.setattr(config, "JWT_REQUIRED", True)
+    monkeypatch.setattr(config, "INTERNAL_KEY", "internal-secret")
+
+    r_unauth = client.post("/api/payment/vnpay/create", json={"bookingId": 7, "amount": 90000})
+    assert r_unauth.status_code == 401
+
+    user_tok = make_token(secret, role="USER")
+    r_user = client.post(
+        "/api/payment/vnpay/create",
+        json={"bookingId": 7, "amount": 90000},
+        headers={"Authorization": f"Bearer {user_tok}"},
+    )
+    assert r_user.status_code == 403

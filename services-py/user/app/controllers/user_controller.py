@@ -3,6 +3,7 @@ import re
 
 from app.core.http import EnvelopeResponse, error, success
 from app.schemas import (
+    Admin2faVerifyRequest,
     CreateUserRequest,
     LoginRequest,
     LoginResponse,
@@ -17,6 +18,7 @@ from app.services import (
     UserNotFoundError,
     UserService,
 )
+from app.services.admin_2fa import Admin2faError, start_challenge, verify_challenge
 
 _ID_RE = re.compile(r"[+-]?[0-9]+")  # chỉ chữ số ASCII
 _INT32_MAX = 2_147_483_647  # id cũ là INT (Java Integer.parseInt)
@@ -38,6 +40,27 @@ class UserController:
             user, token = self._service.login(body.username, body.password)
         except InvalidCredentialsError:
             return error(401, "Sai tên đăng nhập hoặc mật khẩu", code="UNAUTHORIZED")
+        data = LoginResponse(id=user.id, username=user.username, role=user.role, token=token)
+        return success(200, data.model_dump(by_alias=True))
+
+    def admin_login(self, body: LoginRequest) -> EnvelopeResponse:
+        try:
+            account = self._service.verify_credentials(body.username, body.password)
+            challenge = start_challenge(account)
+        except InvalidCredentialsError:
+            return error(401, "Sai tên đăng nhập hoặc mật khẩu", code="UNAUTHORIZED")
+        except Admin2faError as exc:
+            return error(exc.status_code, exc.message, code=exc.code)
+        return success(200, challenge)
+
+    def admin_login_verify(self, body: Admin2faVerifyRequest) -> EnvelopeResponse:
+        try:
+            username = verify_challenge(body.challenge_id, body.otp)
+            user, token = self._service.issue_token_for_username(username)
+        except Admin2faError as exc:
+            return error(exc.status_code, exc.message, code=exc.code)
+        except InvalidCredentialsError:
+            return error(401, "Tài khoản không hợp lệ", code="UNAUTHORIZED")
         data = LoginResponse(id=user.id, username=user.username, role=user.role, token=token)
         return success(200, data.model_dump(by_alias=True))
 

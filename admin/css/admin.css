@@ -605,7 +605,7 @@ td .actions { display: flex; gap: 6px; justify-content: flex-end; }
 .badge.CANCELLED, .badge.FAILED, .badge.down { background: var(--cinema-err-soft); color: var(--cinema-err); border-color: transparent; }
 .badge.ADMIN { background: rgba(245, 179, 1, 0.15); color: var(--cinema-gold); border-color: transparent; }
 .badge.USER, .badge.EMAIL, .badge.SMS, .badge.MOMO, .badge.VNPAY, .badge.CASH { background: var(--cinema-surface-2); color: var(--cinema-text-muted); }
-.badge.USER::before, .badge.EMAIL::before, .badge.SMS::before, .badge.MOMO::before, .badge.VNPAY::before, .badge.CASH::before { display: none; }
+.badge.USER::before, .badge.EMAIL::before, .badge.SMS::before, .badge.MOMO::before, .badge.VNPAY::before, .badge.CASH::before, .badge.bg-secondary-subtle::before { display: none; }
 
 /* Meter & Legend */
 .meter { display: flex; gap: 2px; height: 10px; border-radius: 5px; overflow: hidden; background: var(--cinema-surface-2); margin: 6px 0 16px; }
@@ -657,7 +657,7 @@ input:focus, select:focus, textarea:focus {
   box-shadow: 0 0 0 3px rgba(245, 179, 1, 0.2);
 }
 
-button, .btn {
+:where(button, .btn) {
   font: inherit;
   font-weight: 600;
   border: 1px solid transparent;
@@ -672,7 +672,7 @@ button, .btn {
   text-decoration: none;
   transition: all 0.15s ease;
 }
-button:hover, .btn:hover {
+:where(button, .btn):hover {
   background: var(--cinema-gold-hover);
   color: #0b0d12;
 }
@@ -876,6 +876,57 @@ button.small { padding: 4px 10px; font-size: 12px; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+body.admin-locked .main {
+  filter: blur(10px);
+  pointer-events: none;
+  user-select: none;
+  opacity: 0.2;
+}
+#soa-admin-login-modal .modal-content {
+  background: var(--cinema-surface);
+  color: var(--cinema-text);
+  border: 1px solid var(--cinema-border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-lg);
+}
+#soa-admin-login-modal .form-control {
+  background: var(--cinema-surface-2);
+  color: var(--cinema-text);
+  border-color: var(--cinema-border);
+}
+#soa-admin-login-modal .form-control:focus {
+  border-color: var(--cinema-gold);
+  box-shadow: 0 0 0 3px rgba(245, 179, 1, 0.2);
+}
+.adm-pw-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.adm-pw-group .form-control {
+  padding-right: 44px;
+}
+.adm-pw-toggle {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  color: var(--cinema-text-muted);
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.adm-pw-toggle:hover {
+  background: var(--cinema-surface-3);
+  color: var(--cinema-text);
+}
+
 /* =============================================================================
    5. RESPONSIVE BREAKPOINTS (390 / 768 / 1440)
 ============================================================================= */
@@ -911,6 +962,13 @@ button.small { padding: 4px 10px; font-size: 12px; }
     height: 100%;
   }
   .sidebar.open { transform: none; }
+  .sidebar.collapsed { width: var(--side-w); padding: 24px 16px; }
+  .sidebar.collapsed h1 span:last-child,
+  .sidebar.collapsed .group,
+  .sidebar.collapsed .lbl { display: block; }
+  .sidebar.collapsed .side-foot { display: flex; }
+  .sidebar.collapsed a { justify-content: flex-start; padding: 10px 12px; }
+  .sidebar.collapsed a .dot { position: static; }
   .main { padding: 20px 16px 40px; }
   .page-title h2 { font-size: 22px; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -1131,4 +1189,129 @@ button.small { padding: 4px 10px; font-size: 12px; }
   background: rgba(239, 68, 68, 0.2);
   color: #f87171;
   border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+/* =============================================================================
+   7. DASHBOARD CHARTS & ANALYTICS
+   ============================================================================= */
+.dash-analytics-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+.dash-3col {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 20px;
+}
+.chart-wrap {
+  position: relative;
+  width: 100%;
+  min-height: 230px;
+}
+.chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+.chart-tooltip {
+  position: absolute;
+  pointer-events: none;
+  background: var(--cinema-surface-3, #1e2330);
+  color: var(--cinema-text, #f8fafc);
+  border: 1px solid var(--cinema-border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  box-shadow: var(--shadow-lg);
+  z-index: 20;
+  white-space: nowrap;
+  display: none;
+}
+.hbar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.hbar-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.hbar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+}
+.hbar-title {
+  font-weight: 600;
+  color: var(--cinema-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hbar-val {
+  font-variant-numeric: tabular-nums;
+  color: var(--cinema-text-muted);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.hbar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--cinema-surface-2);
+  overflow: hidden;
+}
+.hbar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.45s ease;
+}
+.donut-layout {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.donut-legend {
+  flex: 1;
+  min-width: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.donut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  gap: 8px;
+}
+.donut-key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--cinema-text);
+}
+.donut-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.gauge-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 0 4px;
+}
+@media (max-width: 1100px) {
+  .dash-analytics-grid { grid-template-columns: minmax(0, 1fr); }
+  .dash-3col { grid-template-columns: minmax(0, 1fr); }
 }

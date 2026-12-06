@@ -13,6 +13,8 @@ DB_PATH = os.environ.get("DB_PATH", "./data/payment.db")
 
 # Biến riêng của service (URL service khác đọc từ env, KHÔNG hard-code rải rác trong source)
 JWT_SECRET = os.environ.get("JWT_SECRET", "")
+JWT_REQUIRED = os.environ.get("JWT_REQUIRED", "false").strip().lower() in ("1", "true", "yes")
+INTERNAL_KEY = os.environ.get("INTERNAL_KEY", "")
 
 # VNPAY Sandbox (thanh toán thử). Lấy từ env/.env — KHÔNG commit khóa thật (xem .env.example).
 VNPAY_TMN_CODE = os.environ.get("VNPAY_TMN_CODE", "")

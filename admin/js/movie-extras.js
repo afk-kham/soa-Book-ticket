@@ -326,7 +326,11 @@
     // Ưu tiên poster cục bộ theo slug, tiếp theo là poster của API, rồi remote fallback
     var posterUrl = extra
       ? extra.posterUrl
-      : (apiMovie.poster ? (apiMovie.poster.indexOf("/") >= 0 ? apiMovie.poster : "img/posters/" + apiMovie.poster) : null);
+      : (apiMovie.poster
+          ? (/^(https?:)?\/\//.test(apiMovie.poster) || apiMovie.poster.indexOf("/") >= 0
+              ? apiMovie.poster
+              : "assets/posters/" + apiMovie.poster)
+          : null);
 
     var backdropUrl = extra ? extra.backdropUrl : null;
 

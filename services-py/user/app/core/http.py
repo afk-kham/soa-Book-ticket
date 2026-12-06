@@ -90,6 +90,18 @@ def register_http_handling(app: FastAPI) -> None:
     async def _cors_and_safety_net(request: Request, call_next):
         if request.method == "OPTIONS":  # preflight: luôn 204 theo hợp đồng
             return Response(status_code=204, headers=CORS_HEADERS)
+        if request.method in {"POST", "PUT", "PATCH"}:
+            max_bytes = 1024 * 1024
+            cl = request.headers.get("content-length")
+            if cl and cl.isdigit() and int(cl) > max_bytes:
+                return error(413, "Nội dung yêu cầu vượt quá 1 MiB", code="PAYLOAD_TOO_LARGE", headers=CORS_HEADERS)
+            chunks, total = [], 0
+            async for chunk in request.stream():
+                total += len(chunk)
+                if total > max_bytes:
+                    return error(413, "Nội dung yêu cầu vượt quá 1 MiB", code="PAYLOAD_TOO_LARGE", headers=CORS_HEADERS)
+                chunks.append(chunk)
+            request._body = b"".join(chunks)
         try:
             response = await call_next(request)
         except sqlite3.Error as exc:

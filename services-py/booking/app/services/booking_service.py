@@ -523,6 +523,8 @@ class BookingService:
         """Gọi Payment, trả (PaymentOutcome, amount). Không đổi trạng thái đơn; lỗi -> BookingError."""
         headers = {"Authorization": authorization.encode("latin-1")} if authorization else None
         charge_headers = {**(headers or {}), "Idempotency-Key": f"pay-{booking.id}-{method.lower()}-{booking.total_price}"[:64]}
+        if config.INTERNAL_KEY:
+            charge_headers["X-Internal-Key"] = config.INTERNAL_KEY
         try:
             reply = await self._upstream.send(
                 "POST",
@@ -562,6 +564,9 @@ class BookingService:
         self, booking: Booking, method: str, headers: dict | None
     ) -> tuple[str, PaymentOutcome | None, int | None, str | None]:
         """Đối soát 3 trạng thái: COVERED (đã trả đủ), UNPAID (chưa có giao dịch đủ), UNKNOWN (Payment lỗi)."""
+        reconcile_headers = dict(headers) if headers else {}
+        if config.INTERNAL_KEY:
+            reconcile_headers["X-Internal-Key"] = config.INTERNAL_KEY
         try:
             reply = await self._upstream.send(
                 "GET",
@@ -569,7 +574,7 @@ class BookingService:
                 "Payment Service",
                 "PAYMENT_SERVICE_UNAVAILABLE",
                 params={"bookingId": booking.id},
-                headers=headers,
+                headers=reconcile_headers or None,
                 timeout=RECONCILE_TIMEOUT_SECONDS,
             )
         except BookingError:
@@ -644,14 +649,18 @@ class BookingService:
         if not isinstance(email, str) or not email:
             raise BookingError("EMAIL_REQUIRED", "Tài khoản chưa có email để nhận mã OTP")
 
-        headers = {"Authorization": authorization.encode("latin-1")} if authorization else None
+        headers = {}
+        if authorization:
+            headers["Authorization"] = authorization.encode("latin-1")
+        if config.INTERNAL_KEY:
+            headers["X-Internal-Key"] = config.INTERNAL_KEY
         issued = await self._upstream.send(
             "POST",
             f"{config.PAYMENT_SERVICE_URL.rstrip('/')}/api/payment/otp",
             "Payment Service",
             "PAYMENT_SERVICE_UNAVAILABLE",
             json={"bookingId": booking_id},
-            headers=headers,
+            headers=headers or None,
         )
         if issued.code in OTP_ERROR_CODES:
             raise BookingError(issued.code, issued.message or "Chưa thể gửi lại mã OTP")

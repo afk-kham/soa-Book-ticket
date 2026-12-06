@@ -71,7 +71,7 @@
     var srcs = [];
 
     if (extra && extra.posterUrl) {
-      srcs.push(basePath + extra.posterUrl);
+      srcs.push(/^(https?:)?\/\//.test(extra.posterUrl) ? extra.posterUrl : (basePath + extra.posterUrl));
     }
     if (m.poster) {
       var p = String(m.poster).trim();
@@ -113,82 +113,235 @@
     return (list || []).map(function (s) { return '<span class="seat-tag">' + esc(s) + "</span>"; }).join("");
   }
 
-  /* ---------- Gọi API & Xác thực Admin JWT ---------- */
+  /* ---------- Gọi API & Xác thực Admin JWT + 2FA ---------- */
   var _loginPromise = null;
-  function getAdminToken() {
-    try { return sessionStorage.getItem("soa.admin.token") || ""; } catch (e) { return ""; }
+  function isTokenValid(tok) {
+    if (!tok) return false;
+    var parts = String(tok).split(".");
+    if (parts.length !== 3) return true;
+    try {
+      var b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+      var payload = JSON.parse(atob(b64));
+      if (payload.role && payload.role !== "ADMIN") return false;
+      if (payload.exp && Date.now() >= payload.exp * 1000) return false;
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
-  function setAdminToken(tok) {
+  function getAdminToken() {
+    try {
+      var tok = sessionStorage.getItem("soa.admin.token") || "";
+      if (tok && !isTokenValid(tok)) {
+        clearAdminSession();
+        return "";
+      }
+      return tok;
+    } catch (e) { return ""; }
+  }
+  function getAdminUser() {
+    try { return JSON.parse(sessionStorage.getItem("soa.admin.user") || "null"); } catch (e) { return null; }
+  }
+  function setAdminToken(tok, userObj) {
     try {
       if (tok) sessionStorage.setItem("soa.admin.token", tok);
       else sessionStorage.removeItem("soa.admin.token");
+      if (userObj) sessionStorage.setItem("soa.admin.user", JSON.stringify(userObj));
+    } catch (e) {}
+  }
+  function clearAdminSession() {
+    try {
+      sessionStorage.removeItem("soa.admin.token");
+      sessionStorage.removeItem("soa.admin.user");
     } catch (e) {}
   }
 
-  function promptAdminLogin() {
+  function promptAdminLogin(opts) {
     if (_loginPromise) return _loginPromise;
+    var locked = !(opts && opts.allowCancel);
+    if (locked) document.body.classList.add("admin-locked");
     _loginPromise = new Promise(function (resolve, reject) {
       var exist = document.getElementById("soa-admin-login-modal");
       if (exist) exist.remove();
       var wrap = document.createElement("div");
       wrap.id = "soa-admin-login-modal";
       wrap.className = "modal fade show d-block";
-      wrap.style.background = "rgba(0,0,0,0.65)";
-      wrap.innerHTML =
-        '<div class="modal-dialog modal-dialog-centered"><div class="modal-content p-4">' +
-        '<h5 class="mb-1">Đăng nhập Quản trị viên</h5>' +
-        '<p class="text-secondary small mb-3">Hệ thống đang bật xác thực JWT. Vui lòng đăng nhập tài khoản <b>ADMIN</b> để quản lý đặt vé.</p>' +
-        '<div id="adm-login-err"></div>' +
-        '<form id="adm-login-form">' +
-        '<div class="mb-2"><label class="form-label small">Tên đăng nhập</label><input class="form-control" id="adm-u" value="admin" required></div>' +
-        '<div class="mb-3"><label class="form-label small">Mật khẩu</label><input class="form-control" id="adm-p" type="password" placeholder="Nhập mật khẩu admin" required></div>' +
-        '<div class="d-flex justify-content-end gap-2">' +
-        '<button type="button" class="btn btn-outline-secondary" id="adm-cancel">Đóng</button>' +
-        '<button type="submit" class="btn btn-primary" id="adm-go">Đăng nhập</button>' +
-        '</div></form></div></div>';
+      wrap.setAttribute("role", "dialog");
+      wrap.setAttribute("aria-modal", "true");
+      wrap.setAttribute("aria-labelledby", "adm-login-title");
+      wrap.style.background = "rgba(7,9,14,0.82)";
+      wrap.style.backdropFilter = "blur(6px)";
+
+      var challengeId = "";
+      var maskedEmail = "";
+
+      function friendlyAuthError(status, json, fallback) {
+        if (status === 404 || status >= 500) {
+          return "Hệ thống đăng nhập đang bảo trì hoặc chưa sẵn sàng. Vui lòng thử lại sau.";
+        }
+        var msg = (json && json.message) ? String(json.message) : "";
+        if (!msg || /\/api\//i.test(msg) || /endpoint|http\s*\d+/i.test(msg)) {
+          return fallback;
+        }
+        return msg;
+      }
+
+      function renderStep1() {
+        wrap.innerHTML =
+          '<div class="modal-dialog modal-dialog-centered"><div class="modal-content p-4">' +
+          '<h5 class="mb-1 fw-bold" id="adm-login-title">Đăng nhập Quản trị viên</h5>' +
+          '<p class="text-secondary small mb-3">Nhập tài khoản quản trị để nhận mã xác thực qua email.</p>' +
+          '<div id="adm-login-err"></div>' +
+          '<form id="adm-login-form">' +
+          '<div class="mb-3"><label class="form-label small fw-semibold" for="adm-u">Tên đăng nhập</label><input class="form-control" id="adm-u" placeholder="Nhập tên đăng nhập" autocomplete="username" required></div>' +
+          '<div class="mb-4"><label class="form-label small fw-semibold" for="adm-p">Mật khẩu</label>' +
+            '<div class="adm-pw-group">' +
+              '<input class="form-control" id="adm-p" type="password" placeholder="Nhập mật khẩu" autocomplete="current-password" required>' +
+              '<button type="button" class="adm-pw-toggle" id="adm-pw-eye" aria-label="Hiện mật khẩu" title="Hiện mật khẩu"><i class="bi bi-eye"></i></button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="d-flex justify-content-end gap-2">' +
+          (locked ? "" : '<button type="button" class="btn btn-outline-secondary" id="adm-cancel">Đóng</button>') +
+          '<button type="submit" class="btn btn-primary px-4" id="adm-go">Tiếp tục</button>' +
+          '</div></form></div></div>';
+        var uEl = document.getElementById("adm-u");
+        var pEl = document.getElementById("adm-p");
+        var eyeBtn = document.getElementById("adm-pw-eye");
+        if (uEl) uEl.focus();
+        if (eyeBtn && pEl) {
+          eyeBtn.onclick = function () {
+            var show = pEl.type === "password";
+            pEl.type = show ? "text" : "password";
+            eyeBtn.innerHTML = show ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+            eyeBtn.setAttribute("aria-label", show ? "Ẩn mật khẩu" : "Hiện mật khẩu");
+            eyeBtn.setAttribute("title", show ? "Ẩn mật khẩu" : "Hiện mật khẩu");
+            pEl.focus();
+          };
+        }
+        var cancelBtn = document.getElementById("adm-cancel");
+        if (cancelBtn) {
+          cancelBtn.onclick = function () {
+            closeModal();
+            reject(new Error("Chưa đăng nhập quản trị viên"));
+          };
+        }
+        document.getElementById("adm-login-form").onsubmit = async function (ev) {
+          ev.preventDefault();
+          var u = document.getElementById("adm-u").value.trim();
+          var p = document.getElementById("adm-p").value;
+          var errBox = document.getElementById("adm-login-err");
+          var btn = document.getElementById("adm-go");
+          btn.disabled = true;
+          btn.textContent = "Đang gửi mã...";
+          errBox.innerHTML = "";
+          try {
+            var r = await fetch(S.user.base + "/api/admin/login", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ username: u, password: p })
+            });
+            var j = null;
+            try { j = await r.json(); } catch (e) {}
+            if (!r.ok || !j || j.status !== "success") {
+              throw new Error(friendlyAuthError(r.status, j, "Tên đăng nhập hoặc mật khẩu không đúng."));
+            }
+            challengeId = j.data.challengeId;
+            maskedEmail = j.data.maskedEmail || "email của bạn";
+            renderStep2(j.data);
+          } catch (ex) {
+            var msg = (ex && ex.name === "TypeError")
+              ? "Không thể kết nối tới máy chủ đăng nhập. Vui lòng thử lại sau."
+              : ex.message;
+            errBox.innerHTML = '<div class="alert alert-danger py-2 small mb-3">' + esc(msg) + "</div>";
+            btn.disabled = false;
+            btn.textContent = "Tiếp tục";
+          }
+        };
+      }
+
+      function renderStep2(info) {
+        var devHint = info && info.devOtp
+          ? '<div class="alert alert-info py-2 small mb-3">Mã xác thực thử nghiệm: <b>' + esc(info.devOtp) + '</b></div>'
+          : "";
+        wrap.innerHTML =
+          '<div class="modal-dialog modal-dialog-centered"><div class="modal-content p-4">' +
+          '<h5 class="mb-1 fw-bold" id="adm-login-title">Nhập mã xác thực</h5>' +
+          '<p class="text-secondary small mb-3">Chúng tôi đã gửi mã gồm 6 chữ số tới <b>' + esc(maskedEmail) + '</b>. Mã có hiệu lực trong ' + Math.round((info.expiresInSeconds || 300) / 60) + ' phút.</p>' +
+          devHint +
+          '<div id="adm-login-err"></div>' +
+          '<form id="adm-otp-form">' +
+          '<div class="mb-4"><label class="form-label small fw-semibold" for="adm-otp">Mã OTP</label>' +
+          '<input class="form-control text-center fw-bold fs-5" style="letter-spacing:6px" id="adm-otp" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="••••••" autocomplete="one-time-code" required></div>' +
+          '<div class="d-flex justify-content-between gap-2">' +
+          '<button type="button" class="btn btn-outline-secondary" id="adm-back">← Quay lại</button>' +
+          '<button type="submit" class="btn btn-primary px-4" id="adm-verify">Đăng nhập</button>' +
+          '</div></form></div></div>';
+        var otpEl = document.getElementById("adm-otp");
+        if (otpEl) otpEl.focus();
+        document.getElementById("adm-back").onclick = renderStep1;
+        document.getElementById("adm-otp-form").onsubmit = async function (ev) {
+          ev.preventDefault();
+          var otp = (document.getElementById("adm-otp").value || "").trim();
+          var errBox = document.getElementById("adm-login-err");
+          var btn = document.getElementById("adm-verify");
+          btn.disabled = true;
+          btn.textContent = "Đang kiểm tra...";
+          errBox.innerHTML = "";
+          try {
+            var r = await fetch(S.user.base + "/api/admin/login/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ challengeId: challengeId, otp: otp })
+            });
+            var j = null;
+            try { j = await r.json(); } catch (e) {}
+            if (!r.ok || !j || j.status !== "success") {
+              throw new Error(friendlyAuthError(r.status, j, "Mã OTP không chính xác hoặc đã hết hạn."));
+            }
+            if (j.data.role !== "ADMIN") throw new Error("Tài khoản này không có quyền truy cập trang quản trị.");
+            setAdminToken(j.data.token, { id: j.data.id, username: j.data.username, role: j.data.role });
+            document.body.classList.remove("admin-locked");
+            var lbl = document.getElementById("admin-user-label");
+            if (lbl) lbl.textContent = "Admin: " + j.data.username;
+            toast("Đã đăng nhập quản trị (" + j.data.username + ")");
+            closeModal();
+            resolve(j.data.token);
+          } catch (ex) {
+            var msg = (ex && ex.name === "TypeError")
+              ? "Không thể kết nối tới máy chủ xác thực. Vui lòng thử lại sau."
+              : ex.message;
+            errBox.innerHTML = '<div class="alert alert-danger py-2 small mb-3">' + esc(msg) + "</div>";
+            btn.disabled = false;
+            btn.textContent = "Đăng nhập";
+          }
+        };
+      }
+
       document.body.appendChild(wrap);
-      var pEl = document.getElementById("adm-p");
-      if (pEl) pEl.focus();
+      renderStep1();
+
+      function onEsc(ev) {
+        if (ev.key === "Escape" && !locked) {
+          ev.stopPropagation();
+          closeModal();
+          reject(new Error("Chưa đăng nhập quản trị viên"));
+        }
+      }
+      document.addEventListener("keydown", onEsc);
 
       function closeModal() {
+        document.removeEventListener("keydown", onEsc);
         wrap.remove();
         _loginPromise = null;
       }
-      document.getElementById("adm-cancel").onclick = function () {
-        closeModal();
-        reject(new Error("Chưa đăng nhập quản trị viên"));
-      };
-      document.getElementById("adm-login-form").onsubmit = async function (ev) {
-        ev.preventDefault();
-        var u = document.getElementById("adm-u").value.trim();
-        var p = document.getElementById("adm-p").value;
-        var errBox = document.getElementById("adm-login-err");
-        var btn = document.getElementById("adm-go");
-        btn.disabled = true;
-        errBox.innerHTML = "";
-        try {
-          var r = await fetch(S.user.base + "/api/login", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ username: u, password: p })
-          });
-          var j = await r.json();
-          if (!r.ok || !j || j.status !== "success") throw new Error((j && j.message) || "Đăng nhập thất bại");
-          if (j.data.role !== "ADMIN") throw new Error("Tài khoản này không có quyền ADMIN.");
-          setAdminToken(j.data.token);
-          toast("Đã đăng nhập quản trị (" + j.data.username + ")");
-          closeModal();
-          resolve(j.data.token);
-        } catch (ex) {
-          errBox.innerHTML = '<div class="alert alert-danger py-2 small mb-2">' + esc(ex.message) + "</div>";
-          btn.disabled = false;
-        }
-      };
     });
     return _loginPromise;
   }
 
   async function api(service, method, path, body, _retried) {
+    if (!getAdminToken()) {
+      await promptAdminLogin();
+    }
     var svc = S[service], res, json;
     var headers = body ? { "Content-Type": "application/json" } : {};
     var tok = getAdminToken();
@@ -205,12 +358,10 @@
       throw err;
     }
     try { json = await res.json(); } catch (e) { json = null; }
-    if (res.status === 401 && service === "booking" && !_retried) {
-      setAdminToken("");
-      try {
-        await promptAdminLogin();
-        return await api(service, method, path, body, true);
-      } catch (cancelErr) {}
+    if (res.status === 401 && !_retried) {
+      clearAdminSession();
+      await promptAdminLogin();
+      return await api(service, method, path, body, true);
     }
     if (!res.ok || !json || json.status !== "success") {
       var e2 = new Error((json && json.message) || ("Lỗi HTTP " + res.status));
@@ -324,6 +475,10 @@
 
     var isCollapsed = localStorage.getItem("soa.admin.sidebar") === "collapsed";
 
+    var admUser = getAdminUser();
+    var isAuthed = !!getAdminToken();
+    if (!isAuthed) document.body.classList.add("admin-locked");
+
     app.outerHTML =
       '<div class="layout">' +
         '<div class="mobilebar">' +
@@ -341,11 +496,15 @@
             links +
           "</div>" +
           '<div class="side-foot">' +
+            '<div class="small fw-semibold mb-1" id="admin-user-label">' + (admUser ? "Admin: " + esc(admUser.username) : "Chưa đăng nhập") + '</div>' +
             'SOA Cinema · Quản trị rạp<br>' +
             '<a href="' + window.SOA.clientBase + '" target="_blank" rel="noopener">Mở trang đặt vé ↗</a>' +
-            '<div class="mt-2"><button type="button" class="btn btn-outline-light btn-sm w-100" id="admin-theme-toggle">' +
-              (curTheme === "light" ? "🌙 Nền tối" : "☀️ Nền sáng") +
-            "</button></div>" +
+            '<div class="mt-2 d-flex flex-column gap-2">' +
+              '<button type="button" class="btn btn-outline-light btn-sm w-100" id="admin-theme-toggle">' +
+                (curTheme === "light" ? "🌙 Nền tối" : "☀️ Nền sáng") +
+              "</button>" +
+              '<button type="button" class="btn btn-outline-danger btn-sm w-100" id="admin-logout-btn">Đăng xuất</button>' +
+            "</div>" +
           "</div>" +
         "</nav>" +
 
@@ -366,11 +525,11 @@
       '<div id="toasts"></div>' +
 
       '<!-- Modal CRUD -->' +
-      '<div class="modal-bg" id="modal-bg"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>' +
+      '<div class="modal-bg" id="modal-bg"><div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"></div></div>' +
 
       '<!-- Drawer chi tiết đơn hàng -->' +
       '<div class="drawer-bg" id="drawer-bg">' +
-        '<aside class="drawer" role="dialog" aria-modal="true">' +
+        '<aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">' +
           '<div class="drawer-head">' +
             '<h3 id="drawer-title"></h3>' +
             '<button class="ghost small" id="drawer-close" aria-label="Đóng">' + icon("close") + "</button>" +
@@ -439,8 +598,23 @@
     }
 
     document.addEventListener("keydown", function (ev) {
-      if (ev.key === "Escape") { closeForm(); closeDrawer(); }
+      if (ev.key === "Escape" && !document.getElementById("soa-admin-login-modal")) {
+        closeForm();
+        closeDrawer();
+      }
     });
+
+    var logoutBtn = document.getElementById("admin-logout-btn");
+    if (logoutBtn) {
+      logoutBtn.onclick = function () {
+        clearAdminSession();
+        location.reload();
+      };
+    }
+
+    if (!isAuthed) {
+      promptAdminLogin().catch(function () {});
+    }
 
     sidebarHealth(false);
   }
@@ -577,7 +751,8 @@
 
   function openForm(opts) {
     var bg = document.getElementById("modal-bg"), m = document.getElementById("modal");
-    var html = "<h3>" + esc(opts.title) + "</h3>" +
+    var _prevModalFocus = document.activeElement;
+    var html = '<h3 id="modal-title">' + esc(opts.title) + "</h3>" +
       (opts.subtitle ? '<p class="modal-sub">' + esc(opts.subtitle) + "</p>" : "") +
       '<form id="modal-form" novalidate>' + opts.fields.map(function (f) {
         var v = (opts.values && opts.values[f.name] != null) ? opts.values[f.name] : (f.value != null ? f.value : "");
@@ -587,7 +762,7 @@
               var ol = o.label != null ? o.label : o;
               return '<option value="' + esc(ov) + '"' + (String(ov) === String(v) ? " selected" : "") + ">" + esc(ol) + "</option>";
             }).join("") + "</select>"
-          : '<input name="' + f.name + '" type="' + (f.type || "text") + '" value="' + esc(v) + '" placeholder="' + esc(f.placeholder || "") + '"' + (f.required ? " required" : "") + (f.min != null ? ' min="' + f.min + '"' : "") + ">";
+          : '<input name="' + f.name + '" type="' + (f.type || "text") + '" value="' + esc(v) + '" placeholder="' + esc(f.placeholder || "") + '"' + (f.required ? " required" : "") + (f.min != null ? ' min="' + f.min + '"' : "") + (f.minlength != null ? ' minlength="' + f.minlength + '"' : "") + (f.maxlength != null ? ' maxlength="' + f.maxlength + '"' : "") + ">";
         return '<div class="field"><label>' + esc(f.label) + (f.required ? ' <span style="color:var(--cinema-red)">*</span>' : "") + "</label>" + input + (f.hint ? '<div class="hint">' + esc(f.hint) + "</div>" : "") + "</div>";
       }).join("") +
       '<div class="actions"><button type="button" class="secondary" id="m-cancel">Hủy</button><button type="submit" id="m-ok">' + esc(opts.submitLabel || "Lưu") + "</button></div></form>";
@@ -628,7 +803,7 @@
       var bg = document.getElementById("modal-bg"), m = document.getElementById("modal");
       m.className = "modal confirm";
       m.innerHTML = '<div class="ic" style="width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--cinema-err-soft);color:var(--cinema-err);font-size:22px;margin-bottom:12px">!</div>' +
-        "<h3>Xác nhận thao tác</h3>" +
+        '<h3 id="modal-title">Xác nhận thao tác</h3>' +
         '<p class="modal-sub">' + esc(msg) + "</p>" +
         '<div class="actions"><button class="secondary" id="c-no">Hủy</button><button class="danger" id="c-yes">' + esc(okLabel || "Đồng ý") + "</button></div>";
       bg.classList.add("open");
@@ -671,7 +846,7 @@
     var rows = [], list = document.getElementById("list");
     async function load() {
       clearError();
-      if (!rows.length) loading(list);
+      loading(list);
       try {
         if (cfg.beforeLoad) await cfg.beforeLoad();
         rows = await api(cfg.service, "GET", cfg.listPath ? cfg.listPath() : cfg.path);
@@ -682,6 +857,8 @@
         }, { search: cfg.search || "Tìm " + cfg.noun + "...", empty: "Chưa có " + cfg.noun + " nào" });
       } catch (e) {
         showError(e);
+        var st = document.getElementById("stats");
+        if (st) st.innerHTML = "";
         list.innerHTML = emptyHtml("Không tải được dữ liệu");
       }
     }

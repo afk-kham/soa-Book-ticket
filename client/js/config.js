@@ -2,16 +2,37 @@
 (function () {
   var host = location.hostname || "localhost";
   window.API = { movie: "http://" + host + ":5001", showtime: "http://" + host + ":5002", user: "http://" + host + ":5003", booking: "http://" + host + ":5004", payment: "http://" + host + ":5005" };
-  // API Gateway (tùy chọn): mở trang với ?gateway=http://localhost:8000 để mọi lời gọi đi qua MỘT địa chỉ (?gateway=off để tắt).
+  function isAllowedGateway(url) {
+    try {
+      var u = new URL(url, location.origin);
+      if (u.origin === location.origin) return true;
+      return u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1");
+    } catch (e) { return false; }
+  }
+  function isAllowedPublicUrl(url) {
+    try {
+      var u = new URL(url, location.origin);
+      if (u.protocol === "https:") return true;
+      return u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1");
+    } catch (e) { return false; }
+  }
+  // API Gateway (tùy chọn): chỉ cho phép origin hiện tại hoặc localhost/127.0.0.1 (?gateway=off để tắt).
   // Khi truy cập qua ngrok / HTTPS / tên miền công khai / cổng Gateway (:8000), tự động dùng chính origin hiện tại làm Gateway.
   var gwParam = (location.search.match(/[?&]gateway=([^&]+)/) || [])[1];
   var isRemoteHost = (location.protocol === "https:" || (host !== "localhost" && host !== "127.0.0.1")) && location.port !== "8080";
   var gw = null;
   try {
     if (gwParam === "off") sessionStorage.removeItem("soa.gateway");
-    else if (gwParam) sessionStorage.setItem("soa.gateway", decodeURIComponent(gwParam));
-    gw = gwParam === "off" ? null : (sessionStorage.getItem("soa.gateway") || (isRemoteHost || location.port === "8000" ? location.origin : null));
-  } catch (e) { gw = gwParam === "off" ? null : (gwParam ? decodeURIComponent(gwParam) : (isRemoteHost || location.port === "8000" ? location.origin : null)); }
+    else if (gwParam) {
+      var decGw = decodeURIComponent(gwParam);
+      if (isAllowedGateway(decGw)) sessionStorage.setItem("soa.gateway", decGw);
+    }
+    var storedGw = sessionStorage.getItem("soa.gateway");
+    gw = gwParam === "off" ? null : ((storedGw && isAllowedGateway(storedGw)) ? storedGw : (isRemoteHost || location.port === "8000" ? location.origin : null));
+  } catch (e) {
+    var rawGw = gwParam && gwParam !== "off" ? decodeURIComponent(gwParam) : "";
+    gw = (rawGw && isAllowedGateway(rawGw)) ? rawGw : (isRemoteHost || location.port === "8000" ? location.origin : null);
+  }
   if (gw) Object.keys(window.API).forEach(function (k) { window.API[k] = gw.replace(/\/+$/, ""); });
   window.GATEWAY_URL = gw || "";
   // Sơ đồ phòng chiếu dùng chung cho mọi phòng (Showtime chưa lưu kích thước phòng). Ghế dạng <hàng><số>: A1..F10.
@@ -36,22 +57,20 @@
       localStorage.removeItem("soa.sandboxUrl");
     } else if (pubParam) {
       var decodedPub = decodeURIComponent(pubParam).replace(/\/+$/, "");
-      localStorage.setItem("soa.publicUrl", decodedPub);
-      localStorage.setItem("soa.sandboxUrl", decodedPub);
+      if (isAllowedPublicUrl(decodedPub)) {
+        localStorage.setItem("soa.publicUrl", decodedPub);
+        localStorage.setItem("soa.sandboxUrl", decodedPub);
+      }
     }
-    pubStored = localStorage.getItem("soa.publicUrl") || localStorage.getItem("soa.sandboxUrl") || "";
+    var storedPub = localStorage.getItem("soa.publicUrl") || localStorage.getItem("soa.sandboxUrl") || "";
+    pubStored = (storedPub && isAllowedPublicUrl(storedPub)) ? storedPub : "";
   } catch (e) {
-    pubStored = (pubParam && pubParam !== "off") ? decodeURIComponent(pubParam).replace(/\/+$/, "") : "";
+    var rawPub = (pubParam && pubParam !== "off") ? decodeURIComponent(pubParam).replace(/\/+$/, "") : "";
+    pubStored = (rawPub && isAllowedPublicUrl(rawPub)) ? rawPub : "";
   }
   window.PUBLIC_BASE_URL = (isRemoteHost || location.port === "8000") ? location.origin : (pubStored || DEFAULT_SANDBOX_URL || location.origin);
   window.SANDBOX_BASE_URL = window.PUBLIC_BASE_URL;
 
-  // Cấu hình OTP ở client (mặc định bật theo docker-compose/run-service; ?otp=0 để tắt khi thử nghiệm không OTP)
-  var otpParam = (location.search.match(/[?&]otp=([^&]+)/) || [])[1];
-  window.OTP_REQUIRED = otpParam ? (otpParam !== "0" && otpParam !== "false") : true;
-
-  // Hỗ trợ phiên người dùng thử nghiệm khi kiểm thử giao diện tự động (?demo=1)
-  if (!sessionStorage.getItem("soa.user") && (location.search.indexOf("demo=1") >= 0 || location.hash.indexOf("demo=1") >= 0)) {
-    sessionStorage.setItem("soa.user", JSON.stringify({ id: 2, username: "user1", role: "USER", token: "demo" }));
-  }
+  // Cấu hình OTP ở client (luôn bật theo chính sách bảo mật)
+  window.OTP_REQUIRED = true;
 })();

@@ -37,6 +37,10 @@
 
   var user = null;
   try { user = JSON.parse(sessionStorage.getItem("soa.user") || "null"); } catch (e) { }
+  if (user && user.role === "ADMIN") {
+    user = null;
+    try { sessionStorage.removeItem("soa.user"); } catch (e) { }
+  }
 
   var ICON_SEARCH = '<i class="bi bi-search"></i>';
   var ICON_COPY = '<i class="bi bi-clipboard"></i>';
@@ -244,13 +248,21 @@
     return "🎬";
   }
 
+  function safeImgUrl(u) {
+    var s = String(u || "").trim();
+    if (!s) return "";
+    if (/^https?:\/\/[^\s"'<>()]+$/i.test(s)) return s;
+    if (/^(?:assets|img)\/[\w./-]+$/i.test(s) && s.indexOf("..") < 0) return s;
+    return "";
+  }
+
   function getPosterSources(m) {
     m = m || {};
     var list = [];
-    if (m.posterUrl) list.push(m.posterUrl);
+    if (m.posterUrl && safeImgUrl(m.posterUrl)) list.push(safeImgUrl(m.posterUrl));
     if (m.poster) {
       var p = String(m.poster).trim();
-      if (/^(https?:)?\/\//.test(p)) list.push(p);
+      if (/^https?:\/\//i.test(p) && safeImgUrl(p)) list.push(safeImgUrl(p));
       else {
         var fn = p.replace(/^.*[\\/]/, "");
         if (/^[\w.-]+$/.test(fn)) {
@@ -262,19 +274,19 @@
         }
       }
     }
-    if (m.remotePosterUrl) list.push(m.remotePosterUrl);
-    return list.filter(function (v, idx, arr) { return arr.indexOf(v) === idx; });
+    if (m.remotePosterUrl && safeImgUrl(m.remotePosterUrl)) list.push(safeImgUrl(m.remotePosterUrl));
+    return list.filter(function (v, idx, arr) { return v && arr.indexOf(v) === idx; });
   }
 
   window.SOA_posterFail = function (img) {
     var alts = (img.getAttribute("data-alt") || "").split("|").filter(Boolean);
     if (alts.length) {
+      var next = safeImgUrl(alts[0]);
       img.setAttribute("data-alt", alts.slice(1).join("|"));
-      img.src = alts[0];
-    } else {
-      img.style.display = "none";
-      if (img.parentNode) img.parentNode.classList.add("poster-fallback");
+      if (next) { img.src = next; return; }
     }
+    img.style.display = "none";
+    if (img.parentNode) img.parentNode.classList.add("poster-fallback");
   };
 
   function ageBadge(age) {
@@ -306,7 +318,7 @@
 
   function backdrop(m) {
     m = enrichMovie(m) || {};
-    var bg = m.backdropUrl || m.remoteBackdropUrl || m.posterUrl;
+    var bg = safeImgUrl(m.backdropUrl || m.remoteBackdropUrl || m.posterUrl);
     var style = palette(m);
     if (bg) {
       style += ";background-image:linear-gradient(to right, rgba(10,12,19,0.92) 20%, rgba(10,12,19,0.6) 60%, rgba(10,12,19,0.85) 100%), url('" + esc(bg) + "')";
@@ -1242,7 +1254,7 @@
   async function book(movieId, stId, notice) {
     if (needLogin()) return;
     var alive = current();
-    var backLink = back("#/movie/" + movieId, "Đổi suất chiếu");
+    var backLink = back("#/movie/" + esc(movieId), "Đổi suất chiếu");
 
     show(
       backLink + steps(1) +
@@ -1273,7 +1285,7 @@
 
     if (!upcoming(st)) {
       show(backLink + stateBox("⏰", "Suất chiếu đã bắt đầu", "Suất chiếu " + when(st.time).full + " đã đóng cổng đặt vé.",
-        '<a class="btn btn-primary mt-3" href="#/movie/' + movieId + '">Chọn suất khác</a>'));
+        '<a class="btn btn-primary mt-3" href="#/movie/' + esc(movieId) + '">Chọn suất khác</a>'));
       return;
     }
 
@@ -1828,6 +1840,9 @@
 
     var ptMatch = location.hash.match(/[?&]pt=([^&]+)/);
     var payToken = ptMatch ? decodeURIComponent(ptMatch[1]) : "";
+    if (payToken && history.replaceState) {
+      history.replaceState(null, "", "#/confirm-pay/" + encodeURIComponent(id));
+    }
     show(
       '<div class="container py-5" style="max-width: 520px;">' +
       '<div class="skel" style="height:440px;border-radius:20px"></div>' +
@@ -1864,8 +1879,10 @@
           errBox.innerHTML = "";
           try {
             var res = await call("user", "POST", "/api/login", { username: u, password: pw });
-            user = res.user;
-            if (res.token) user.token = res.token;
+            if (res.role === "ADMIN") {
+              throw new Error("Tài khoản quản trị viên không thể đăng nhập tại trang khách hàng.");
+            }
+            user = { id: res.id, username: res.username, role: res.role, token: res.token };
             sessionStorage.setItem("soa.user", JSON.stringify(user));
             nav();
             confirmPay(id);
@@ -2501,6 +2518,9 @@
           await call("user", "POST", "/api/register", { username: u, password: p, email: emailVal });
         }
         var r = await call("user", "POST", "/api/login", { username: u, password: p });
+        if (r.role === "ADMIN") {
+          throw new Error("Tài khoản quản trị viên không thể đăng nhập tại trang khách hàng. Vui lòng dùng trang Quản trị.");
+        }
         user = { id: r.id, username: r.username, role: r.role, token: r.token };
         sessionStorage.setItem("soa.user", JSON.stringify(user));
 

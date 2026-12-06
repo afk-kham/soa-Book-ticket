@@ -7,6 +7,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.router import api_router
 from app.core import config
+from app.core.jwt_auth import JwtAuthError
 from app.core.request_id import RequestIdMiddleware
 
 MAX_BODY_BYTES = 1024 * 1024
@@ -44,22 +45,25 @@ async def body_and_cors_middleware(request: Request, call_next):
         return JSONResponse(status_code=204, content=None, headers=cors_headers())
 
     if request.method in {"POST", "PUT", "PATCH"}:
-        body = await request.body()
-        if len(body) > MAX_BODY_BYTES:
-            return JSONResponse(
-                status_code=413,
-                content={
-                    "status": "error",
-                    "code": "PAYLOAD_TOO_LARGE",
-                    "message": "Nội dung yêu cầu vượt quá 1 MiB",
-                },
-                headers=cors_headers(),
-            )
-
-    content_length = request.headers.get("content-length")
-    if request.method in {"POST", "PUT", "PATCH"} and content_length:
-        try:
-            if int(content_length) > MAX_BODY_BYTES:
+        content_length = request.headers.get("content-length")
+        if content_length:
+            try:
+                if int(content_length) > MAX_BODY_BYTES:
+                    return JSONResponse(
+                        status_code=413,
+                        content={
+                            "status": "error",
+                            "code": "PAYLOAD_TOO_LARGE",
+                            "message": "Nội dung yêu cầu vượt quá 1 MiB",
+                        },
+                        headers=cors_headers(),
+                    )
+            except ValueError:
+                pass
+        chunks, total = [], 0
+        async for chunk in request.stream():
+            total += len(chunk)
+            if total > MAX_BODY_BYTES:
                 return JSONResponse(
                     status_code=413,
                     content={
@@ -69,8 +73,8 @@ async def body_and_cors_middleware(request: Request, call_next):
                     },
                     headers=cors_headers(),
                 )
-        except ValueError:
-            pass
+            chunks.append(chunk)
+        request._body = b"".join(chunks)
 
     try:
         response = await call_next(request)
@@ -87,6 +91,19 @@ async def body_and_cors_middleware(request: Request, call_next):
     for key, value in cors_headers().items():
         response.headers[key] = value
     return response
+
+
+@app.exception_handler(JwtAuthError)
+async def jwt_exception_handler(request: Request, exc: JwtAuthError):
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "status": "error",
+            "code": exc.code,
+            "message": exc.message,
+        },
+        headers=cors_headers(),
+    )
 
 
 @app.exception_handler(RequestValidationError)

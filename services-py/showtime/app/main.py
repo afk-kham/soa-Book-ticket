@@ -36,6 +36,25 @@ app.add_middleware(
     allow_headers=["Content-Type", "Authorization"],
 )
 app.add_middleware(RequestIdMiddleware, service=config.SERVICE_NAME)  # X-Request-ID + nhật ký truy cập
+
+
+@app.middleware("http")
+async def _body_limit_middleware(request: Request, call_next):
+    if request.method in {"POST", "PUT", "PATCH"}:
+        max_bytes = 1024 * 1024
+        cl = request.headers.get("content-length")
+        if cl and cl.isdigit() and int(cl) > max_bytes:
+            return JSONResponse(status_code=413, content={"status": "error", "code": "PAYLOAD_TOO_LARGE", "message": "Nội dung yêu cầu vượt quá 1 MiB"})
+        chunks, total = [], 0
+        async for chunk in request.stream():
+            total += len(chunk)
+            if total > max_bytes:
+                return JSONResponse(status_code=413, content={"status": "error", "code": "PAYLOAD_TOO_LARGE", "message": "Nội dung yêu cầu vượt quá 1 MiB"})
+            chunks.append(chunk)
+        request._body = b"".join(chunks)
+    return await call_next(request)
+
+
 app.include_router(api_router)
 
 

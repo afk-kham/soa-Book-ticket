@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 
 from app.core import config
 from app.controllers import get_payments_controller, post_otp, post_payment
+from app.controllers.payment_controller import check_internal_key, check_internal_or_jwt
 from app.controllers.vnpay_controller import create_vnpay_url, vnpay_ipn, vnpay_return
 from app.schemas import OtpCreateRequest, PaymentCreateRequest, VnpayCreateRequest
 
@@ -21,17 +22,35 @@ def health():
 def create_payment(
     payload: PaymentCreateRequest = Body(...),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", description="Gửi lại cùng khóa = cùng kết quả"),
+    x_internal_key: str | None = Header(default=None, alias="X-Internal-Key", include_in_schema=False),
 ):
+    denied = check_internal_key(x_internal_key)
+    if denied is not None:
+        return denied
     return post_payment(payload, idempotency_key)
 
 
 @api_router.post("/api/payment/otp", status_code=201)
-def create_otp(payload: OtpCreateRequest = Body(...)):
+def create_otp(
+    payload: OtpCreateRequest = Body(...),
+    x_internal_key: str | None = Header(default=None, alias="X-Internal-Key", include_in_schema=False),
+):
+    denied = check_internal_key(x_internal_key)
+    if denied is not None:
+        return denied
     return post_otp(payload.bookingId)
 
 
 @api_router.post("/api/payment/vnpay/create", status_code=201)
-def vnpay_create(request: Request, payload: VnpayCreateRequest = Body(...)):
+def vnpay_create(
+    request: Request,
+    payload: VnpayCreateRequest = Body(...),
+    authorization: str | None = Header(default=None, alias="Authorization", include_in_schema=False),
+    x_internal_key: str | None = Header(default=None, alias="X-Internal-Key", include_in_schema=False),
+):
+    denied = check_internal_or_jwt(x_internal_key, authorization, required_role="ADMIN")
+    if denied is not None:
+        return denied
     return create_vnpay_url(payload, request)
 
 
@@ -46,7 +65,14 @@ def vnpay_ipn_webhook(request: Request):
 
 
 @api_router.get("/api/payment", status_code=200)
-def list_payments(bookingId: str | None = Query(default=None, alias="bookingId")):
+def list_payments(
+    bookingId: str | None = Query(default=None, alias="bookingId"),
+    authorization: str | None = Header(default=None, alias="Authorization", include_in_schema=False),
+    x_internal_key: str | None = Header(default=None, alias="X-Internal-Key", include_in_schema=False),
+):
+    denied = check_internal_or_jwt(x_internal_key, authorization, required_role="ADMIN")
+    if denied is not None:
+        return denied
     if bookingId is None:
         return get_payments_controller()
     if (

@@ -12,7 +12,7 @@ services:
     container_name: soa-movie
     restart: unless-stopped
     ports:
-      - "${MOVIE_HOST_PORT:-5001}:5001"  # host:container
+      - "127.0.0.1:${MOVIE_HOST_PORT:-5001}:5001"  # chỉ lắng nghe localhost; truy cập ngoài đi qua gateway
     environment:
       PORT: "5001"
       DB_PATH: /data/movie.db
@@ -26,7 +26,7 @@ services:
     container_name: soa-showtime
     restart: unless-stopped
     ports:
-      - "${SHOWTIME_HOST_PORT:-5002}:5002"  # host:container
+      - "127.0.0.1:${SHOWTIME_HOST_PORT:-5002}:5002"  # chỉ lắng nghe localhost; truy cập ngoài đi qua gateway
     environment:
       PORT: "5002"
       DB_PATH: /data/showtime.db
@@ -44,11 +44,14 @@ services:
     container_name: soa-user
     restart: unless-stopped
     ports:
-      - "${USER_HOST_PORT:-5003}:5003"  # host:container
+      - "127.0.0.1:${USER_HOST_PORT:-5003}:5003"  # chỉ lắng nghe localhost; truy cập ngoài đi qua gateway
     environment:
       PORT: "5003"
       DB_PATH: /data/user.db
       JWT_SECRET: ${JWT_SECRET:-}
+      NOTIFICATION_SERVICE_URL: http://notification:5006
+      INTERNAL_KEY: ${INTERNAL_KEY:-}
+      OTP_DEBUG: "${OTP_DEBUG:-false}"
     volumes:
       - ./user/data:/data  # SQLite của riêng user
 
@@ -58,7 +61,7 @@ services:
     container_name: soa-booking
     restart: unless-stopped
     ports:
-      - "${BOOKING_HOST_PORT:-5004}:5004"  # host:container
+      - "127.0.0.1:${BOOKING_HOST_PORT:-5004}:5004"  # chỉ lắng nghe localhost; truy cập ngoài đi qua gateway
     environment:
       PORT: "5004"
       DB_PATH: /data/booking.db
@@ -71,10 +74,10 @@ services:
       NOTIFICATION_TIMEOUT_SECONDS: "${NOTIFICATION_TIMEOUT_SECONDS:-15}"
       HOLD_MINUTES: "${HOLD_MINUTES:-10}"
       JWT_SECRET: ${JWT_SECRET:-}
-      JWT_REQUIRED: "${JWT_REQUIRED:-false}"  # true: Booking xác minh Bearer JWT, lấy danh tính từ token
+      JWT_REQUIRED: "${JWT_REQUIRED:-true}"  # true: Booking xác minh Bearer JWT, lấy danh tính từ token
       INTERNAL_KEY: ${INTERNAL_KEY:-}
       OTP_REQUIRED: "${OTP_REQUIRED:-true}"  # thanh toán cần OTP qua email
-      OTP_DEBUG: "${OTP_DEBUG:-true}"  # demo: trả mã trong phản hồi. TẮT khi chạy thật
+      OTP_DEBUG: "${OTP_DEBUG:-false}"  # tắt trả devOtp mặc định; chỉ bật tạm khi kiểm thử cục bộ
     volumes:
       - ./booking/data:/data  # SQLite của riêng booking
 
@@ -84,11 +87,13 @@ services:
     container_name: soa-payment
     restart: unless-stopped
     ports:
-      - "${PAYMENT_HOST_PORT:-5005}:5005"  # host:container
+      - "127.0.0.1:${PAYMENT_HOST_PORT:-5005}:5005"  # chỉ lắng nghe localhost; truy cập ngoài đi qua gateway
     environment:
       PORT: "5005"
       DB_PATH: /data/payment.db
       JWT_SECRET: ${JWT_SECRET:-}
+      JWT_REQUIRED: "${JWT_REQUIRED:-true}"
+      INTERNAL_KEY: ${INTERNAL_KEY:-}
       OTP_REQUIRED: "${OTP_REQUIRED:-true}"
       OTP_RESEND_SECONDS: "${OTP_RESEND_SECONDS:-10}"
       VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-}
@@ -105,7 +110,7 @@ services:
     container_name: soa-notification
     restart: unless-stopped
     ports:
-      - "${NOTIFICATION_HOST_PORT:-5006}:5006"  # host:container
+      - "127.0.0.1:${NOTIFICATION_HOST_PORT:-5006}:5006"  # chỉ lắng nghe localhost; truy cập ngoài đi qua gateway
     environment:
       PORT: "5006"
       DB_PATH: /data/notification.db
@@ -125,6 +130,8 @@ services:
     image: nginx:1.27-alpine
     container_name: soa-gateway
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "${GATEWAY_HOST_PORT:-8000}:8000"  # một địa chỉ vào: http://localhost:8000/api/...
     volumes:
@@ -140,12 +147,16 @@ services:
     environment:
       NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
     ports:
-      - "4040:4040"  # Giao diện kiểm tra URL ngrok: http://localhost:4040
+      - "127.0.0.1:4040:4040"  # Giao diện kiểm tra URL ngrok: http://localhost:4040
+    security_opt:
+      - no-new-privileges:true
 
   client:
     image: nginx:1.27-alpine
     container_name: soa-client
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "${CLIENT_HOST_PORT:-8080}:80"  # http://localhost:8080 (thêm ?gateway=http://localhost:8000 để gọi qua Gateway)
     volumes:
@@ -155,9 +166,11 @@ services:
     image: nginx:1.27-alpine
     container_name: soa-admin
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "${ADMIN_HOST_PORT:-8081}:80"  # http://localhost:8081
     volumes:
       - ../admin:/usr/share/nginx/html:ro
 
-# Dữ liệu SQLite của 6 service được mount trực tiếp từ ./<service>/data:/data (không dùng named volume rỗng)
+# Dữ liệu SQLite của 6 service được mount trực tiếp từ ./<service>/data:/data 

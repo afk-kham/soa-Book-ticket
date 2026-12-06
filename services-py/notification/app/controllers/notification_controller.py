@@ -1,4 +1,5 @@
 """Controller: nhận request -> kiểm tra hình dạng body -> gọi service -> dựng envelope."""
+import hmac
 import json
 import re
 from typing import TypeVar
@@ -8,6 +9,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ValidationError
 
+from app.core import config
 from app.core.errors import ApiError, success_response
 from app.schemas.notification import (CreateLogRequest, NotifyRequest, OtpNotifyRequest, UpdateLogRequest,
                                       log_to_dict, notify_to_dict)
@@ -50,12 +52,22 @@ def _parse_id(raw: str) -> int:
     return int(raw)
 
 
+def _require_internal_key(request: Request) -> None:
+    if not config.INTERNAL_KEY:
+        return
+    given = request.headers.get("X-Internal-Key")
+    if not given or not hmac.compare_digest(given, config.INTERNAL_KEY):
+        raise ApiError(403, "Không có quyền truy cập dịch vụ thông báo nội bộ")
+
+
 async def notify(request: Request) -> JSONResponse:
+    _require_internal_key(request)
     n = await run_in_threadpool(service.notify, await _parse(request, NotifyRequest))  # SMTP chặn: không chạy trên event loop
     return success_response(notify_to_dict(n))
 
 
 async def send_otp(request: Request) -> JSONResponse:
+    _require_internal_key(request)
     n = await run_in_threadpool(service.send_otp, await _parse(request, OtpNotifyRequest))
     return success_response(notify_to_dict(n))
 

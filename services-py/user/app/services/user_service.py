@@ -68,6 +68,23 @@ class UserService:
             raise InvalidCredentialsError()
         return account.to_user(), self._issue_token(account)
 
+    def verify_credentials(self, username: str, password: str) -> UserAccount:
+        """Kiểm tra BCrypt và trả về UserAccount đầy đủ (gồm email, role) cho luồng 2FA."""
+        account: UserAccount | None = self._repo.find_account_by_username(username)
+        if account is None:
+            verify_password(password, _get_dummy_hash())
+            raise InvalidCredentialsError()
+        if not verify_password(password, account.password_hash):
+            raise InvalidCredentialsError()
+        return account
+
+    def issue_token_for_username(self, username: str) -> tuple[User, str]:
+        """Phát hành JWT sau khi hoàn tất xác thực 2FA."""
+        account: UserAccount | None = self._repo.find_account_by_username(username)
+        if account is None:
+            raise InvalidCredentialsError()
+        return account.to_user(), self._issue_token(account)
+
     def list_users(self, username: str | None = None) -> list[User]:
         """Danh sách người dùng; có ``username`` thì trả mảng 0 hoặc 1 phần tử."""
         if username is None:

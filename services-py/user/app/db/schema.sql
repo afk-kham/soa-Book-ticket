@@ -13,3 +13,13 @@ CREATE TABLE IF NOT EXISTS users (
     role          TEXT NOT NULL DEFAULT 'USER' CHECK (role IN ('USER', 'ADMIN')),
     CONSTRAINT uq_users_username UNIQUE (username)
 );
+
+CREATE TABLE IF NOT EXISTS admin_2fa_challenges (
+    challenge_id TEXT PRIMARY KEY,
+    user_id      INTEGER NOT NULL,
+    username     TEXT NOT NULL,
+    otp_hash     TEXT NOT NULL,
+    attempts     INTEGER NOT NULL DEFAULT 0,
+    expires_at   INTEGER NOT NULL,
+    used         INTEGER NOT NULL DEFAULT 0
+);

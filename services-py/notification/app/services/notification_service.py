@@ -91,14 +91,29 @@ class NotificationService:
             raise ApiError(400, "otp phải gồm 4 đến 8 chữ số")
         if not 30 <= req.ttl_seconds <= 3600:
             raise ApiError(400, "ttlSeconds phải từ 30 đến 3600")
-        n = NotificationLog(0, req.booking_id, username, "EMAIL",
-                            f"Đã gửi mã OTP xác nhận thanh toán cho đơn #{req.booking_id}", now_utc())
+        is_admin_2fa = (req.purpose or "").strip().upper() == "ADMIN_LOGIN"
+        log_msg = (
+            f"Đã gửi mã OTP 2FA đăng nhập quản trị cho {username}"
+            if is_admin_2fa
+            else f"Đã gửi mã OTP xác nhận thanh toán cho đơn #{req.booking_id}"
+        )
+        purpose_label = (
+            "Đăng nhập trang Quản trị viên (2FA)"
+            if is_admin_2fa
+            else f"Xác nhận thanh toán đơn đặt vé #{req.booking_id}"
+        )
+        subject = (
+            "SOA Cinema - Mã xác thực 2FA Quản trị viên"
+            if is_admin_2fa
+            else f"Mã xác thực (OTP) SOA Cinema - Đơn #{req.booking_id}"
+        )
+        n = NotificationLog(0, req.booking_id, username, "EMAIL", log_msg, now_utc())
         spaced_otp = " ".join(otp)
         body = (
             f"Xin chào {username},\n\n"
             f"Mã OTP của bạn:\n\n"
             f"{spaced_otp}\n\n"
-            f"Dùng cho: Xác nhận thanh toán đơn đặt vé #{req.booking_id}\n"
+            f"Dùng cho: {purpose_label}\n"
             f"Mã có hiệu lực {req.ttl_seconds} giây ({req.ttl_seconds // 60} phút) và chỉ dùng được một lần.\n\n"
             f"SOA Cinema không bao giờ hỏi mã OTP qua điện thoại hay chat. "
             f"Không chia sẻ mã này với bất kỳ ai, kể cả người tự xưng là nhân viên rạp.\n\n"
@@ -107,6 +122,7 @@ class NotificationService:
         )
         safe_user = html.escape(username)
         safe_otp_spaced = html.escape(spaced_otp)
+        safe_purpose = html.escape(purpose_label)
         html_body = (
             '<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#ffffff;'
             'font-family:Segoe UI,Arial,sans-serif;color:#111827;line-height:1.6;">'
@@ -114,7 +130,7 @@ class NotificationService:
             f'<p style="margin:0 0 16px;">Xin chào {safe_user},</p>'
             '<p style="margin:0 0 12px;">Mã OTP của bạn:</p>'
             f'<div style="margin:8px 0 20px;font-size:32px;font-weight:700;letter-spacing:4px;color:#0f172a;font-family:Segoe UI,Arial,sans-serif;">{safe_otp_spaced}</div>'
-            f'<p style="margin:0 0 4px;">Dùng cho: <strong>Xác nhận thanh toán đơn đặt vé #{req.booking_id}</strong></p>'
+            f'<p style="margin:0 0 4px;">Dùng cho: <strong>{safe_purpose}</strong></p>'
             f'<p style="margin:0 0 16px;">Mã có hiệu lực {req.ttl_seconds} giây và chỉ dùng được một lần.</p>'
             '<p style="margin:0 0 16px;color:#b91c1c;">'
             '<strong>SOA Cinema không bao giờ hỏi mã OTP qua điện thoại hay chat.</strong> '
@@ -127,7 +143,7 @@ class NotificationService:
         n.delivery = self._deliver(
             n,
             email,
-            f"Mã xác thực (OTP) SOA Cinema - Đơn #{req.booking_id}",
+            subject,
             body,
             html_body=html_body,
         )

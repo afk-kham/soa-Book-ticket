@@ -42,16 +42,19 @@ var page = Admin.crudPage({
     } catch (e) {
       allShowtimes = null;
     }
-    if (Object.keys(movies).length) return;
     try {
+      var prevFilter = filter.value;
       var mList = await Admin.api("movie", "GET", "/api/movies");
+      movies = {};
+      movieObjects = {};
       mList.forEach(function (m) {
         movies[m.id] = m.title;
         movieObjects[m.id] = m;
       });
-      filter.insertAdjacentHTML("beforeend", Object.keys(movies).map(function (id) {
+      filter.innerHTML = '<option value="">Tất cả phim</option>' + Object.keys(movies).map(function (id) {
         return '<option value="' + id + '">' + Admin.esc(movies[id]) + "</option>";
-      }).join(""));
+      }).join("");
+      if (prevFilter && movies[prevFilter]) filter.value = prevFilter;
     } catch (e) {
       Admin.toast("Không lấy được danh sách phim: " + e.message, "error");
     }
@@ -125,11 +128,16 @@ var page = Admin.crudPage({
     };
   },
   toPayload: function (d, row, rows) {
+    if (!d.movieId || !Number(d.movieId)) {
+      throw new Error("Vui lòng chọn phim (hoặc kiểm tra Movie Service rồi bấm Làm mới).");
+    }
     var dt = new Date(d.time);
     if (isNaN(dt.getTime())) {
       throw new Error("Giờ chiếu không đúng định dạng ngày giờ.");
     }
-    if (dt.getTime() < Date.now() - 60000) {
+    var origTime = row ? String(row.time).replace(" ", "T").slice(0, 16) : "";
+    var timeChanged = !row || origTime !== String(d.time || "").slice(0, 16);
+    if (timeChanged && dt.getTime() < Date.now() - 60000) {
       throw new Error("Giờ chiếu không được ở trong quá khứ. Vui lòng chọn thời gian sắp tới.");
     }
 

@@ -83,6 +83,7 @@ def test_no_extra_endpoints_beyond_contract():
     api = {(m.upper(), p) for p, ops in paths.items() for m in ops}
     assert api == {
         ("POST", "/api/register"), ("POST", "/api/login"),
+        ("POST", "/api/admin/login"), ("POST", "/api/admin/login/verify"),
         ("GET", "/api/users"), ("GET", "/api/users/{user_id}"), ("GET", "/health"),
         ("POST", "/api/users"), ("PUT", "/api/users/{user_id}"), ("DELETE", "/api/users/{user_id}"),
     }

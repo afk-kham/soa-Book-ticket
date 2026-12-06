@@ -153,3 +153,15 @@ class LoginResponse(_CamelModel):
     username: str
     role: str
     token: str
+
+
+class Admin2faVerifyRequest(_CamelModel):
+    challenge_id: str = Field(default="", alias="challengeId", validate_default=True)
+    otp: str = Field(default="", validate_default=True)
+
+    @field_validator("challenge_id", "otp", mode="before")
+    @classmethod
+    def _check_non_empty(cls, v: Any) -> str:
+        if not isinstance(v, str) or v.strip() == "":
+            raise ValueError("Thiếu challengeId hoặc mã OTP")
+        return v.strip()

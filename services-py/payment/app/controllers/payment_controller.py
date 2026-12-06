@@ -1,5 +1,6 @@
 """Controller dựng HTTP response/envelope cho Payment Service."""
 import hashlib
+import hmac
 import json
 import re
 import threading
@@ -12,6 +13,7 @@ from app.entities import PaymentTransaction
 from app.repositories import idempotency_repository as idem_repo
 from app.schemas import PaymentCreateRequest
 from app.core import config
+from app.core.jwt_auth import JwtAuthError, verify_authorization_header
 from app.services import ServiceError, create_payment, get_payments, otp_service
 
 
@@ -20,6 +22,34 @@ def _error(status_code: int, code: str, message: str) -> JSONResponse:
         status_code=status_code,
         content={"status": "error", "code": code, "message": message},
     )
+
+
+def check_internal_key(x_internal_key: str | None) -> JSONResponse | None:
+    """Khi cấu hình INTERNAL_KEY: bắt buộc header X-Internal-Key khớp (constant-time)."""
+    if not config.INTERNAL_KEY:
+        return None
+    if not x_internal_key or not hmac.compare_digest(x_internal_key, config.INTERNAL_KEY):
+        return _error(403, "FORBIDDEN", "Không có quyền truy cập nội bộ")
+    return None
+
+
+def check_internal_or_jwt(
+    x_internal_key: str | None,
+    authorization: str | None,
+    required_role: str | None = None,
+) -> JSONResponse | None:
+    """Cho phép gọi nội bộ bằng X-Internal-Key hoặc người dùng/admin qua Bearer JWT khi JWT_REQUIRED=true."""
+    if config.INTERNAL_KEY and x_internal_key and hmac.compare_digest(x_internal_key, config.INTERNAL_KEY):
+        return None
+    if not config.JWT_REQUIRED:
+        return None
+    try:
+        claims = verify_authorization_header(authorization, required_role=required_role)
+    except JwtAuthError as exc:
+        return _error(exc.status_code, exc.code, exc.message)
+    if claims is None:
+        return _error(401, "UNAUTHORIZED", "Vui lòng đăng nhập để truy cập giao dịch thanh toán")
+    return None
 
 
 def _serialize(transaction: PaymentTransaction) -> dict:

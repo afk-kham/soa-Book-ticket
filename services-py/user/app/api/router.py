@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Query
 from app.api.deps import get_user_controller
 from app.controllers import UserController
 from app.core import config
-from app.schemas import CreateUserRequest, LoginRequest, RegisterRequest, UpdateUserRequest
+from app.schemas import Admin2faVerifyRequest, CreateUserRequest, LoginRequest, RegisterRequest, UpdateUserRequest
 
 api_router = APIRouter()
 
@@ -25,6 +25,16 @@ def register(body: RegisterRequest, controller: UserController = Depends(get_use
 @api_router.post("/api/login", status_code=200, tags=["users"], summary="Đăng nhập (BCrypt)")
 def login(body: LoginRequest, controller: UserController = Depends(get_user_controller)):
     return controller.login(body)
+
+
+@api_router.post("/api/admin/login", status_code=200, tags=["users"], summary="Đăng nhập Admin bước 1 (gửi OTP 2FA qua email)")
+def admin_login(body: LoginRequest, controller: UserController = Depends(get_user_controller)):
+    return controller.admin_login(body)
+
+
+@api_router.post("/api/admin/login/verify", status_code=200, tags=["users"], summary="Đăng nhập Admin bước 2 (xác nhận OTP 2FA)")
+def admin_login_verify(body: Admin2faVerifyRequest, controller: UserController = Depends(get_user_controller)):
+    return controller.admin_login_verify(body)
 
 
 @api_router.get("/api/users", tags=["users"], summary="Danh sách; ?username=x -> mảng 0/1 phần tử")

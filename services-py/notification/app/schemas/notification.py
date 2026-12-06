@@ -25,6 +25,7 @@ class OtpNotifyRequest(_Request):
     email: StrictStr = ""
     otp: StrictStr = ""
     ttl_seconds: StrictInt = Field(300, alias="ttlSeconds")
+    purpose: StrictStr | None = None
 
 
 class CreateLogRequest(_Request):

@@ -4,13 +4,27 @@ window.SOA = (function () {
   var host = location.hostname || "localhost";
   // label: tên hiển thị trên giao diện (không đưa cổng/CSDL/công nghệ lên màn hình quản trị — các thông tin đó ở README).
   function s(key, name, port, owner, ping, tech, db, label) { return { key: key, name: name, port: port, owner: owner, ping: ping, tech: tech, db: db, label: label, base: "http://" + host + ":" + port }; }
-  // API Gateway (tùy chọn): ?gateway=http://localhost:8000 (hoặc đã đặt trước đó trong phiên) -> mọi service qua một địa chỉ; ?gateway=off để tắt.
+  function isAllowedGateway(url) {
+    try {
+      var u = new URL(url, location.origin);
+      if (u.origin === location.origin) return true;
+      return u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1");
+    } catch (e) { return false; }
+  }
+  // API Gateway (tùy chọn): chỉ cho phép origin hiện tại hoặc localhost/127.0.0.1; ?gateway=off để tắt.
   var gw = (location.search.match(/[?&]gateway=([^&]+)/) || [])[1];
   try {
     if (gw === "off") sessionStorage.removeItem("soa.gateway");
-    else if (gw) sessionStorage.setItem("soa.gateway", decodeURIComponent(gw));
-    gw = sessionStorage.getItem("soa.gateway");
-  } catch (e) { gw = gw === "off" ? null : gw && decodeURIComponent(gw); }
+    else if (gw) {
+      var decGw = decodeURIComponent(gw);
+      if (isAllowedGateway(decGw)) sessionStorage.setItem("soa.gateway", decGw);
+    }
+    var storedGw = sessionStorage.getItem("soa.gateway");
+    gw = (storedGw && isAllowedGateway(storedGw)) ? storedGw : null;
+  } catch (e) {
+    var rawGw = gw && gw !== "off" ? decodeURIComponent(gw) : "";
+    gw = (rawGw && isAllowedGateway(rawGw)) ? rawGw : null;
+  }
   var cfg = {
     services: {
       movie:        s("movie", "Movie", 5001, "TV1", "/api/movies", "Python", "movie_db · MySQL", "Phim"),
