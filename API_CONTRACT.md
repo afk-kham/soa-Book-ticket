@@ -127,8 +127,36 @@ Mọi đơn (kể cả `GET`) có thêm `expiresAt` (hạn giữ ghế của đ�
 | POST | `/api/payment` | `{bookingId, amount, method}` (`method` ∈ `BANK_TRANSFER`, `MOMO`, `VNPAY`, `CASH`) → 201 `{id, bookingId, amount, method, status, paidAt}`. `status` = `PAID` hoặc `FAILED` (vẫn lưu). Đơn đã `PAID` mà gọi lại → **409 `ALREADY_PAID`**. Thêm `otp` (bắt buộc khi `OTP_REQUIRED=true`): thiếu → 400 `OTP_REQUIRED`; sai → 400 `OTP_INVALID`; hết hạn → 400 `OTP_EXPIRED`; sai quá số lần → 429 `OTP_LOCKED`. Mã dùng một lần. Header tùy chọn `Idempotency-Key`: gửi lại cùng khóa + cùng nội dung → trả lại kết quả cũ (`Idempotency-Replayed: true`), cùng khóa khác nội dung → 409 `IDEMPOTENCY_KEY_REUSED`. |
 | POST | `/api/payment/otp` | **Nội bộ (Booking gọi)** `{bookingId}` → 201 `{bookingId, otp, ttlSeconds}`. Sinh OTP 6 số (lưu băm có muối, hiệu lực `OTP_TTL_SECONDS`=300, tối đa `OTP_MAX_ATTEMPTS`=5 lần sai, gửi lại cách nhau `OTP_RESEND_SECONDS`=30 → 429 `OTP_TOO_SOON`). |
 | GET | `/api/payment` | Danh sách; lọc `?bookingId=` |
+| GET | `/api/payment/{id}` | Lấy một giao dịch theo ID → 200 `{id, bookingId, amount, method, status, paidAt}`; ID sai → 400 `VALIDATION_ERROR`; không tồn tại → 404 `NOT_FOUND` |
+| PUT | `/api/payment/{id}` | Cập nhật một phần `{amount?, method?}` → 200 giao dịch. Chỉ cho phép giao dịch `FAILED` đủ điều kiện; không sửa `id`, `bookingId`, `paidAt`, `status`, khóa idempotency hoặc dữ liệu VNPAY. Giao dịch `PAID`, method `VNPAY`, OTP còn hiệu lực hoặc kết quả đang được khóa idempotency tham chiếu → 409 `PAYMENT_NOT_MUTABLE`. |
+| DELETE | `/api/payment/{id}` | Xóa cứng giao dịch `FAILED` đủ điều kiện → 200 `{"id":"…","deleted":true}`. Các trường hợp không đủ điều kiện như PUT → 409 `PAYMENT_NOT_MUTABLE`; không tồn tại → 404 `NOT_FOUND`. |
 | GET | `/api/payment/vnpay/ipn` | Webhook IPN server-to-server từ VNPAY (`vnp_*` + `vnp_SecureHash`), trả JSON phẳng `{"RspCode","Message"}` (`00`/`02`/`97`/`99`) |
 | GET | `/health` | Kiểm tra sống |
+
+**Ví dụ CRUD giao dịch**
+```http
+GET /api/payment/12
+```
+```json
+{"status":"success","data":{"id":"12","bookingId":123,"amount":0,"method":"MOMO","status":"FAILED","paidAt":"2026-10-20T10:00:00Z"}}
+```
+```http
+PUT /api/payment/12
+Content-Type: application/json
+
+{"amount":120000,"method":"MOMO"}
+```
+```json
+{"status":"success","data":{"id":"12","bookingId":123,"amount":120000,"method":"MOMO","status":"FAILED","paidAt":"2026-10-20T10:00:00Z"}}
+```
+```http
+DELETE /api/payment/12
+```
+```json
+{"status":"success","data":{"id":"12","deleted":true}}
+```
+
+VNPAY chỉ ghi giao dịch sau callback thành công; do đó lượt VNPAY đang mở chưa có transaction ID để gọi CRUD. Mọi giao dịch đã ghi với `method=VNPAY` đều được bảo vệ khỏi PUT/DELETE. OTP chưa hết hạn cũng khóa PUT/DELETE giao dịch cùng `bookingId`.
 
 ## 7. Notification Service — `:5006`
 | Method | Đường dẫn | Mô tả |
