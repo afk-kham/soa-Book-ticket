@@ -93,6 +93,8 @@ def book_paid(uname, st, seats, method, token=None):
     if not OTP:
         return call("booking", "POST", "/api/booking", {**base, "paymentMethod": method}, token=token)
     held = call("booking", "POST", "/api/booking", {**base, "payNow": False}, token=token)
+    if not is_ok(held, 201):
+        return held
     hid = held[1]["data"]["id"]
     return call("booking", "POST", f"/api/booking/{hid}/pay", {"username": uname, "paymentMethod": method, **otp_for(hid, uname, token=token)}, token=token)
 
@@ -115,12 +117,8 @@ def is_err(r, status, code=None):
 
 def free_seats(showtime_id, n=2):
     taken = set(call("booking", "GET", f"/api/booking/seats?showtimeId={showtime_id}")[1]["data"]["seats"])
-    out = []
-    while len(out) < n:
-        s = f"T{random.randint(1, 99)}"
-        if s not in taken and s not in out:
-            out.append(s)
-    return out
+    candidates = [f"{r}{c}" for r in "ABCDEF" for c in range(1, 11) if f"{r}{c}" not in taken]
+    return candidates[-n:] if len(candidates) >= n else candidates
 
 
 def upcoming_showtime(shows, after_minutes=30):
@@ -199,16 +197,16 @@ def normal():
     dup = call("booking", "POST", "/api/booking", {"username": uname, "movieId": st["movieId"], "showtimeId": st["id"], "seats": [seats[0]], **({"payNow": False} if OTP else {})}, token=utok)
     check("đặt ghế đã có người -> 409 SEAT_TAKEN", is_err(dup, 409, "SEAT_TAKEN"))
     if not JWT_MODE:
-        check("username không tồn tại -> 404 USER_NOT_FOUND", is_err(call("booking", "POST", "/api/booking", {"username": "khong_ton_tai", "movieId": st["movieId"], "showtimeId": st["id"], "seats": ["Z1"]}), 404, "USER_NOT_FOUND"))
-    check("showtime không tồn tại -> 404 SHOWTIME_NOT_FOUND", is_err(call("booking", "POST", "/api/booking", {"username": uname, "movieId": 1, "showtimeId": 99999, "seats": ["Z1"]}, token=utok), 404, "SHOWTIME_NOT_FOUND"))
+        check("username không tồn tại -> 404 USER_NOT_FOUND", is_err(call("booking", "POST", "/api/booking", {"username": "khong_ton_tai", "movieId": st["movieId"], "showtimeId": st["id"], "seats": ["F1"]}), 404, "USER_NOT_FOUND"))
+    check("showtime không tồn tại -> 404 SHOWTIME_NOT_FOUND", is_err(call("booking", "POST", "/api/booking", {"username": uname, "movieId": 1, "showtimeId": 99999, "seats": ["F1"]}, token=utok), 404, "SHOWTIME_NOT_FOUND"))
     other = next(s for s in shows if s["movieId"] != st["movieId"])
-    check("suất chiếu không thuộc phim -> 400", is_err(call("booking", "POST", "/api/booking", {"username": uname, "movieId": st["movieId"], "showtimeId": other["id"], "seats": ["Z1"]}, token=utok), 400))
+    check("suất chiếu không thuộc phim -> 400", is_err(call("booking", "POST", "/api/booking", {"username": uname, "movieId": st["movieId"], "showtimeId": other["id"], "seats": ["F1"]}, token=utok), 400))
     check("body sai (seats rỗng) -> 400 VALIDATION_ERROR", is_err(call("booking", "POST", "/api/booking", {"username": uname, "movieId": 1, "showtimeId": 1, "seats": []}, token=utok), 400, "VALIDATION_ERROR"))
     check("mã ghế sai định dạng -> 400 VALIDATION_ERROR", is_err(call("booking", "POST", "/api/booking", {"username": uname, "movieId": 1, "showtimeId": 1, "seats": ["zz"]}, token=utok), 400, "VALIDATION_ERROR"))
-    check("movieId = 0 -> 400 VALIDATION_ERROR", is_err(call("booking", "POST", "/api/booking", {"username": uname, "movieId": 0, "showtimeId": 1, "seats": ["Z1"]}, token=utok), 400, "VALIDATION_ERROR"))
-    check("movieId âm -> 400 VALIDATION_ERROR", is_err(call("booking", "POST", "/api/booking", {"username": uname, "movieId": -1, "showtimeId": 1, "seats": ["Z1"]}, token=utok), 400, "VALIDATION_ERROR"))
-    check("showtimeId = 0 -> 400 VALIDATION_ERROR", is_err(call("booking", "POST", "/api/booking", {"username": uname, "movieId": 1, "showtimeId": 0, "seats": ["Z1"]}, token=utok), 400, "VALIDATION_ERROR"))
-    check("showtimeId âm -> 400 VALIDATION_ERROR", is_err(call("booking", "POST", "/api/booking", {"username": uname, "movieId": 1, "showtimeId": -1, "seats": ["Z1"]}, token=utok), 400, "VALIDATION_ERROR"))
+    check("movieId = 0 -> 400 VALIDATION_ERROR", is_err(call("booking", "POST", "/api/booking", {"username": uname, "movieId": 0, "showtimeId": 1, "seats": ["F1"]}, token=utok), 400, "VALIDATION_ERROR"))
+    check("movieId âm -> 400 VALIDATION_ERROR", is_err(call("booking", "POST", "/api/booking", {"username": uname, "movieId": -1, "showtimeId": 1, "seats": ["F1"]}, token=utok), 400, "VALIDATION_ERROR"))
+    check("showtimeId = 0 -> 400 VALIDATION_ERROR", is_err(call("booking", "POST", "/api/booking", {"username": uname, "movieId": 1, "showtimeId": 0, "seats": ["F1"]}, token=utok), 400, "VALIDATION_ERROR"))
+    check("showtimeId âm -> 400 VALIDATION_ERROR", is_err(call("booking", "POST", "/api/booking", {"username": uname, "movieId": 1, "showtimeId": -1, "seats": ["F1"]}, token=utok), 400, "VALIDATION_ERROR"))
     check("thiếu trường seats -> 400 VALIDATION_ERROR", is_err(call("booking", "POST", "/api/booking", {"username": uname, "movieId": 1, "showtimeId": 1}, token=utok), 400, "VALIDATION_ERROR"))
 
     print("\n[6] Thanh toán thất bại -> đơn CANCELLED, ghế được nhả")
@@ -227,7 +225,7 @@ def normal():
     print("\n[7] Giữ ghế rồi thanh toán sau (payNow=false) / hủy giữ chỗ")
     past = next((s for s in shows if s["time"] < time.strftime("%Y-%m-%d %H:%M:%S")), None)
     if past:
-        check("đặt suất đã chiếu -> 400 SHOWTIME_CLOSED", is_err(call("booking", "POST", "/api/booking", {"username": uname, "movieId": past["movieId"], "showtimeId": past["id"], "seats": ["Z1"]}, token=utok), 400, "SHOWTIME_CLOSED"))
+        check("đặt suất đã chiếu -> 400 SHOWTIME_CLOSED", is_err(call("booking", "POST", "/api/booking", {"username": uname, "movieId": past["movieId"], "showtimeId": past["id"], "seats": ["F1"]}, token=utok), 400, "SHOWTIME_CLOSED"))
     s3 = free_seats(st["id"], 2)
     r = call("booking", "POST", "/api/booking", {"username": uname, "movieId": st["movieId"], "showtimeId": st["id"], "seats": s3, "payNow": False}, token=utok)
     d = r[1]["data"] if r[1] and r[1].get("data") else {}
@@ -290,7 +288,7 @@ def down(service):
     uname = "user1"
     utok = _login_user("user1", "User@123") if (JWT_MODE and service != "user") else None
     adm = _admin_login() if (JWT_MODE and service not in ("user", "notification")) else None
-    seat = [f"U{random.randint(1, 99)}"]
+    seat = free_seats(st["id"], 1) if service != "showtime" else ["F10"]
     t0 = time.time()
     r = call("booking", "POST", "/api/booking", {"username": uname, "movieId": st["movieId"], "showtimeId": st["id"], "seats": seat, **({"payNow": False} if OTP else {})}, timeout=40, token=utok)
     if OTP and service in ("payment", "notification") and r[0] == 201:

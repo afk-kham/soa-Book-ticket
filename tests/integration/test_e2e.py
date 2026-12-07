@@ -47,8 +47,8 @@ def _pick_showtime_and_seat(client: httpx.Client) -> tuple[dict, str]:
     taken = set(
         client.get(f"{_url('booking')}/api/booking/seats", params={"showtimeId": upcoming["id"]}).json()["data"]["seats"]
     )
-    for row in "ABCDEFGH":
-        for col in range(1, 13):
+    for row in "ABCDEF":
+        for col in range(1, 11):
             seat = f"{row}{col}"
             if seat not in taken:
                 return upcoming, seat
@@ -62,6 +62,11 @@ def _login_headers(http: httpx.Client, username: str, password: str) -> dict:
         if tok:
             return {"Authorization": f"Bearer {tok}"}
     return {}
+
+
+@pytest.fixture(scope="module")
+def user1_headers(http: httpx.Client) -> dict:
+    return _login_headers(http, "user1", "User@123")
 
 
 def test_e2e_create_booking_success_has_notification_and_enrichment(http: httpx.Client):
@@ -99,13 +104,12 @@ def test_e2e_create_booking_success_has_notification_and_enrichment(http: httpx.
     assert data["totalPrice"] == showtime["price"]
 
 
-def test_e2e_movie_not_found_returns_404(http: httpx.Client):
-    hdr = _login_headers(http, "user1", "User@123")
+def test_e2e_movie_not_found_returns_404(http: httpx.Client, user1_headers: dict):
     showtime, _ = _pick_showtime_and_seat(http)
     res = http.post(
         f"{_url('booking')}/api/booking",
-        json={"username": "user1", "movieId": 999999, "showtimeId": showtime["id"], "seats": ["Z9"]},
-        headers=hdr,
+        json={"username": "user1", "movieId": 999999, "showtimeId": showtime["id"], "seats": ["A9"]},
+        headers=user1_headers,
     )
     assert res.status_code == 404
     assert res.json()["code"] == "MOVIE_NOT_FOUND"
@@ -116,14 +120,13 @@ def test_e2e_movie_not_found_returns_404(http: httpx.Client):
     [
         {"username": "user1", "movieId": 1, "showtimeId": 1, "seats": []},
         {"username": "user1", "movieId": 1, "showtimeId": 1, "seats": ["zz"]},
-        {"username": "user1", "movieId": 0, "showtimeId": 1, "seats": ["Z8"]},
-        {"username": "user1", "movieId": -1, "showtimeId": 1, "seats": ["Z8"]},
-        {"username": "user1", "movieId": 1, "showtimeId": 0, "seats": ["Z8"]},
-        {"username": "user1", "movieId": 1, "showtimeId": -1, "seats": ["Z8"]},
+        {"username": "user1", "movieId": 0, "showtimeId": 1, "seats": ["A8"]},
+        {"username": "user1", "movieId": -1, "showtimeId": 1, "seats": ["A8"]},
+        {"username": "user1", "movieId": 1, "showtimeId": 0, "seats": ["A8"]},
+        {"username": "user1", "movieId": 1, "showtimeId": -1, "seats": ["A8"]},
     ],
 )
-def test_e2e_invalid_booking_payload_returns_400(http: httpx.Client, payload: dict):
-    hdr = _login_headers(http, "user1", "User@123")
-    res = http.post(f"{_url('booking')}/api/booking", json=payload, headers=hdr)
+def test_e2e_invalid_booking_payload_returns_400(http: httpx.Client, user1_headers: dict, payload: dict):
+    res = http.post(f"{_url('booking')}/api/booking", json=payload, headers=user1_headers)
     assert res.status_code == 400
     assert res.json()["code"] == "VALIDATION_ERROR"
