@@ -69,3 +69,18 @@ jobs:
           node-version: "20"
       - run: |
           for f in client/js/*.js admin/js/*.js; do node --check "$f"; done
+
+  security-audit:
+    name: Quét lỗ hổng phụ thuộc (pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit
+      - run: |
+          for svc in movie showtime user booking payment notification; do
+            echo "=== Auditing $svc ==="
+            pip-audit -r "services-py/$svc/requirements.txt" --vulnerability-service osv
+          done
