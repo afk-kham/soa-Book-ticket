@@ -55,24 +55,43 @@ def _pick_showtime_and_seat(client: httpx.Client) -> tuple[dict, str]:
     pytest.skip("Không còn ghế trống cho suất chiếu thử nghiệm")
 
 
+def _login_headers(http: httpx.Client, username: str, password: str) -> dict:
+    r = http.post(f"{_url('user')}/api/login", json={"username": username, "password": password})
+    if r.status_code == 200:
+        tok = (r.json().get("data") or {}).get("token")
+        if tok:
+            return {"Authorization": f"Bearer {tok}"}
+    return {}
+
+
 def test_e2e_create_booking_success_has_notification_and_enrichment(http: httpx.Client):
     uname = f"e2e_{int(time.time() * 1000)}"
     reg = http.post(f"{_url('user')}/api/register", json={"username": uname, "password": "Test@123", "email": f"{uname}@x.vn"})
     assert reg.status_code == 201
+    hdr = _login_headers(http, uname, "Test@123")
     showtime, seat = _pick_showtime_and_seat(http)
 
-    res = http.post(
+    hold = http.post(
         f"{_url('booking')}/api/booking",
         json={
             "username": uname,
             "movieId": showtime["movieId"],
             "showtimeId": showtime["id"],
             "seats": [seat],
-            "paymentMethod": "MOMO",
-            "payNow": True,
+            "paymentMethod": "BANK_TRANSFER",
+            "payNow": False,
         },
+        headers=hdr,
     )
-    assert res.status_code == 201
+    assert hold.status_code == 201
+    bid = hold.json()["data"]["id"]
+    otp_res = http.post(f"{_url('booking')}/api/booking/{bid}/otp", json={"username": uname}, headers=hdr)
+    pay_body = {"username": uname, "paymentMethod": "BANK_TRANSFER"}
+    if otp_res.status_code == 200 and (otp_res.json().get("data") or {}).get("devOtp"):
+        pay_body["otp"] = otp_res.json()["data"]["devOtp"]
+
+    res = http.post(f"{_url('booking')}/api/booking/{bid}/pay", json=pay_body, headers=hdr)
+    assert res.status_code == 200
     data = res.json()["data"]
     assert data["status"] == "PAID"
     assert data["notification"] in ("SENT", "FAILED", "SKIPPED")
@@ -81,10 +100,12 @@ def test_e2e_create_booking_success_has_notification_and_enrichment(http: httpx.
 
 
 def test_e2e_movie_not_found_returns_404(http: httpx.Client):
+    hdr = _login_headers(http, "user1", "User@123")
     showtime, _ = _pick_showtime_and_seat(http)
     res = http.post(
         f"{_url('booking')}/api/booking",
         json={"username": "user1", "movieId": 999999, "showtimeId": showtime["id"], "seats": ["Z9"]},
+        headers=hdr,
     )
     assert res.status_code == 404
     assert res.json()["code"] == "MOVIE_NOT_FOUND"
@@ -102,6 +123,7 @@ def test_e2e_movie_not_found_returns_404(http: httpx.Client):
     ],
 )
 def test_e2e_invalid_booking_payload_returns_400(http: httpx.Client, payload: dict):
-    res = http.post(f"{_url('booking')}/api/booking", json=payload)
+    hdr = _login_headers(http, "user1", "User@123")
+    res = http.post(f"{_url('booking')}/api/booking", json=payload, headers=hdr)
     assert res.status_code == 400
     assert res.json()["code"] == "VALIDATION_ERROR"

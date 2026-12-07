@@ -131,6 +131,62 @@ jobs:
         if: failure()
         run: tail -n 60 .run/*.log
 
+  gateway-rbac-e2e:
+    name: Docker Compose Gateway + JWT RBAC + Fault Tolerance + E2E
+    needs: changes
+    if: >-
+      github.event_name == 'push' ||
+      needs.changes.outputs.infra == 'true' ||
+      needs.changes.outputs.any_backend == 'true'
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Ho_Chi_Minh
+      JWT_REQUIRED: "true"
+      JWT_SECRET: "ci-super-secret-jwt-key-minimum-32-bytes-long!"
+      INTERNAL_KEY: "ci-internal-service-shared-key-32b!"
+      OTP_REQUIRED: "true"
+      OTP_DEBUG: "true"
+      SOA_GATEWAY_URL: "http://127.0.0.1:8000"
+      SOA_JWT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install httpx pytest
+      - name: Khởi động stack qua Docker Compose (JWT_REQUIRED=true + INTERNAL_KEY)
+        working-directory: services-py
+        run: docker compose up -d --build movie-service showtime-service user-service booking-service payment-service notification-service gateway
+      - name: Chờ Gateway & 6 service sẵn sàng (/health/ready)
+        run: |
+          for i in $(seq 1 60); do
+            curl -fsS "http://127.0.0.1:8000/health" >/dev/null 2>&1 && break
+            sleep 2
+          done
+          for port in 5001 5002 5003 5004 5005 5006; do
+            curl -fsS "http://127.0.0.1:$port/health/ready" >/dev/null
+          done
+      - name: Chạy integration + RBAC matrix qua Gateway
+        run: python tests/integration/run_tests.py --otp --jwt
+      - name: Chạy pytest E2E qua Gateway
+        run: python -m pytest tests/integration/test_e2e.py -q
+      - name: Kiểm thử chịu lỗi (--expect-down notification & payment)
+        working-directory: services-py
+        run: |
+          docker compose stop notification-service
+          python ../tests/integration/run_tests.py --otp --jwt --expect-down notification
+          docker compose start notification-service
+          sleep 3
+          docker compose stop payment-service
+          python ../tests/integration/run_tests.py --otp --jwt --expect-down payment
+          docker compose start payment-service
+      - name: Dọn dẹp stack
+        if: always()
+        working-directory: services-py
+        run: |
+          docker compose logs --tail=30 || true
+          docker compose down -v
+
   client-syntax:
     name: Kiểm tra cú pháp JavaScript (Client/Admin)
     needs: changes

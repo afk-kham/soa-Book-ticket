@@ -88,8 +88,8 @@
 ### CI/CD & Kiểm thử
 | ID | Mô tả | Trạng thái | Bằng chứng kiểm chứng | Commit |
 |---|---|---|---|---|
-| T1 | CI: `paths` filter theo service/client/admin; build Docker image tag `git-sha`; bỏ `:scaffold` | DONE | Added `dorny/paths-filter@v3` + `docker-build` (`soa-<svc>:${SHORT_SHA}`) to `.github/workflows/ci.yml` (`T1_YAML_OK`), zero `:scaffold` in compose | `T1_COMMIT` |
-| T2 | CI job chạy `docker compose` qua Gateway với `JWT_REQUIRED=true` + `INTERNAL_KEY` (smoke + RBAC + `--expect-down` + `test_e2e.py`) | TODO | — | — |
+| T1 | CI: `paths` filter theo service/client/admin; build Docker image tag `git-sha`; bỏ `:scaffold` | DONE | Added `dorny/paths-filter@v3` + `docker-build` (`soa-<svc>:${SHORT_SHA}`) to `.github/workflows/ci.yml` (`T1_YAML_OK`), zero `:scaffold` in compose | `4b7ca19` |
+| T2 | CI job chạy `docker compose` qua Gateway với `JWT_REQUIRED=true` + `INTERNAL_KEY` (smoke + RBAC + `--expect-down` + `test_e2e.py`) | DONE | Updated `run_tests.py` (`--jwt`, RBAC checks), `test_e2e.py` (JWT+OTP+BANK_TRANSFER), added `gateway-rbac-e2e` job in `.github/workflows/ci.yml` (`T2_OK`) | `T2_COMMIT` |
 | T3 | E2E Playwright (hoặc script E2E tự động) cho 2 luồng Khách và Admin | TODO | — | — |
 | T4 | Script test tranh chấp ghế 50–100 request đồng thời (đúng 1 thắng, còn lại 409, 0 lỗi 5xx DB locked) | TODO | — | — |
 | T5 | Thêm coverage report trong CI | TODO | — | — |
