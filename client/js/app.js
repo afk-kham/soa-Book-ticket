@@ -1667,8 +1667,12 @@
         msg.className = "small mt-2 text-danger";
         if (e.code === "EMAIL_REQUIRED") {
           msg.innerHTML = '⚠ ' + esc(e.message) + " Vui lòng liên hệ hỗ trợ (hotro@soacinema.vn) hoặc cập nhật email trong tài khoản.";
-        } else {
+        } else if (e.code === "OTP_TOO_SOON") {
           msg.textContent = "⚠ " + e.message;
+        } else {
+          msg.innerHTML = '<span>⚠ ' + esc(e.message) + '</span> <button type="button" class="btn btn-sm btn-outline-warning ms-1 py-0 px-2" id="otpRetryBtn">Thử lại</button>';
+          var rb = $("#otpRetryBtn");
+          if (rb) rb.onclick = function () { btn.click(); };
         }
       }
       paint();

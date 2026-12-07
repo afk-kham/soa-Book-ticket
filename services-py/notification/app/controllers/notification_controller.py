@@ -4,7 +4,7 @@ import json
 import re
 from typing import TypeVar
 
-from fastapi import Query, Request
+from fastapi import BackgroundTasks, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ValidationError
@@ -61,9 +61,16 @@ def _require_internal_key(request: Request) -> None:
         raise ApiError(403, "Không có quyền truy cập dịch vụ thông báo nội bộ")
 
 
-async def notify(request: Request) -> JSONResponse:
+async def notify(request: Request, background_tasks: BackgroundTasks) -> JSONResponse:
     _require_internal_key(request)
-    n = await run_in_threadpool(service.notify, await _parse(request, NotifyRequest))  # SMTP chặn: không chạy trên event loop
+    req = await _parse(request, NotifyRequest)
+    if config.NOTIFY_ASYNC and config.SMTP_HOST.strip():
+        # R3: khi bật NOTIFY_ASYNC + SMTP thật, ghi log và trả response ngay, gửi email nền không chặn thanh toán
+        n, mail_args = await run_in_threadpool(service.prepare_notify, req)
+        if mail_args is not None:
+            background_tasks.add_task(service.deliver_background, *mail_args)
+        return success_response(notify_to_dict(n))
+    n = await run_in_threadpool(service.notify, req)
     return success_response(notify_to_dict(n))
 
 

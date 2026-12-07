@@ -78,6 +78,29 @@ class NotificationService:
         n.id = self._store("ghi", self.repo.insert, n.booking_id, n.username, n.channel, n.message, n.sent_at)
         return n
 
+    def prepare_notify(self, req: NotifyRequest) -> tuple[NotificationLog, tuple | None]:
+        """R3: Ghi log xác nhận ngay và trả tham số gửi email nền để không chặn đường thanh toán."""
+        username, channel = req.username.strip(), req.channel.strip().upper()
+        _check_booking_id(req.booking_id)
+        if username == "" or len(username) > 50:
+            raise ApiError(400, "username phải có từ 1 đến 50 ký tự Unicode")
+        _check_channel(channel)
+        email = (req.email or "").strip()
+        if email and (len(email) > 100 or not EMAIL_RE.fullmatch(email)):
+            raise ApiError(400, "email không hợp lệ")
+        n = NotificationLog(0, req.booking_id, username, channel, compose_message(req.booking_id), now_utc())
+        n.delivery = SENT if email else "SIMULATED"
+        n.id = self._store("ghi", self.repo.insert, n.booking_id, n.username, n.channel, n.message, n.sent_at)
+        body = f"Xin chào {username},\n\n{n.message}.\n\nCảm ơn bạn đã đặt vé tại SOA Cinema."
+        mail_args = (n, email, f"SOA Cinema - Xác nhận đặt vé #{n.booking_id}", body) if email else None
+        return n, mail_args
+
+    def deliver_background(self, n: NotificationLog, email: str, subject: str, body: str) -> None:
+        try:
+            self._deliver(n, email, subject, body)
+        except Exception:
+            logger.exception("Gửi email xác nhận nền thất bại cho bookingId=%d", n.booking_id)
+
     # POST /api/notify/otp
     def send_otp(self, req: OtpNotifyRequest) -> NotificationLog:
         """Gửi mã OTP thanh toán qua email. Nhật ký KHÔNG lưu mã (chỉ ghi đã gửi)."""

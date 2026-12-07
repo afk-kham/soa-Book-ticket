@@ -160,6 +160,7 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
       SMTP_TIMEOUT: "${SMTP_TIMEOUT:-12}"
+      NOTIFY_ASYNC: "${NOTIFY_ASYNC:-true}"
       APP_ENV: "${APP_ENV:-development}"
       CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:8000,http://localhost:8080,http://localhost:8081,http://127.0.0.1:8000,http://127.0.0.1:8080,http://127.0.0.1:8081}"
     volumes:
