@@ -619,11 +619,29 @@
     return '<a class="back d-inline-flex align-items-center gap-2 mb-3" href="' + href + '"><i class="bi bi-arrow-left"></i><span>' + esc(label) + "</span></a>";
   }
 
-  function live() {
-    return "";
+  function live(id) {
+    if (!id) return "";
+    return '<span class="badge bg-secondary-subtle text-secondary d-inline-flex align-items-center gap-1 fw-normal" id="' + esc(id) + '" aria-live="polite">' +
+      '<span style="width:7px;height:7px;border-radius:50%;background:#10b981;display:inline-block"></span>' +
+      '<span>Đã đồng bộ</span></span>';
   }
 
-  function liveTick() { }
+  function liveTick(id, ok, onRetry) {
+    var el = id ? document.getElementById(id) : null;
+    if (!el) return;
+    if (ok) {
+      el.className = "badge bg-secondary-subtle text-secondary d-inline-flex align-items-center gap-1 fw-normal";
+      el.innerHTML = '<span style="width:7px;height:7px;border-radius:50%;background:#10b981;display:inline-block"></span><span>Cập nhật ' + esc(nowHMS()) + "</span>";
+    } else {
+      el.className = "badge bg-warning-subtle text-warning border border-warning d-inline-flex align-items-center gap-2 fw-semibold";
+      el.innerHTML = '<span>⚠ Dữ liệu có thể đã cũ</span>' +
+        (onRetry ? '<button type="button" class="btn btn-sm btn-link p-0 text-warning fw-bold text-decoration-underline" data-live-retry="1">Làm mới</button>' : "");
+      if (onRetry) {
+        var btn = el.querySelector("[data-live-retry]");
+        if (btn) btn.onclick = function () { onRetry(); };
+      }
+    }
+  }
 
   function steps(active) {
     var names = ["Chọn suất chiếu", "Chọn ghế", "Thanh toán", "Nhận vé"];
@@ -1457,7 +1475,7 @@
     async function refreshSeats() {
       var r = await soft("booking", "/api/booking/seats?showtimeId=" + encodeURIComponent(stId), null);
       if (!alive()) return;
-      liveTick("seat-live", !!r);
+      liveTick("seat-live", !!r, refreshSeats);
       if (!r) return;
 
       taken = r.seats || [];
