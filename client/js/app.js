@@ -418,6 +418,24 @@
     }
   }
 
+  var _loadedScripts = {};
+  var ASSET_VER = "20261207";
+  function loadScript(src) {
+    if (_loadedScripts[src]) return _loadedScripts[src];
+    _loadedScripts[src] = new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = src + (src.indexOf("?") >= 0 ? "&" : "?") + "v=" + ASSET_VER;
+      s.async = true;
+      s.onload = function () { resolve(); };
+      s.onerror = function () {
+        delete _loadedScripts[src];
+        reject(new Error("Không tải được tài nguyên " + src));
+      };
+      document.head.appendChild(s);
+    });
+    return _loadedScripts[src];
+  }
+
   function initTrailerModal() {
     var el = document.getElementById("trailerModal");
     if (!el || !window.bootstrap) return;
@@ -1781,6 +1799,10 @@
     var confirmPath = "#/confirm-pay/" + id + ptQuery;
     var confirmFullUrl = basePublic + "/" + confirmPath;
     var qrValid = isPublicQrUrlValid(basePublic);
+    if (qrValid && !window.QR) {
+      try { await loadScript("js/qr.js"); } catch (e) {}
+      if (!alive()) return;
+    }
     var settled = false;
 
     var selectedMethod = "BANK_TRANSFER";
@@ -1795,7 +1817,7 @@
         '</button>' +
       '</div>';
 
-    var qrBlockHtml = qrValid
+    var qrBlockHtml = (qrValid && window.QR)
       ? '<div class="d-flex flex-column flex-md-row gap-4 align-items-center mb-3">' +
         '<div class="text-center">' +
         '<div class="pay-qr-frame mx-auto">' + QR.svg(confirmFullUrl, { label: "Quét mã để thanh toán" }) + "</div>" +
@@ -2419,6 +2441,12 @@
       : "";
 
     var bookingCode = code(b);
+
+    // X4: Lazy-load thư viện barcode.js khi vào trang vé điện tử
+    if (!window.Barcode) {
+      try { await loadScript("js/barcode.js"); } catch (e) {}
+      if (!alive()) return;
+    }
 
     // Sinh mã vạch 1D Code 128 bằng thuần JS SVG (chạy 100% offline)
     var barcodeSvg = window.Barcode
@@ -3238,9 +3266,22 @@
     if (!p[1] || p[1] === "index") return home();
     if (p[1] === "now-showing" && window.SOA_PAGES && window.SOA_PAGES.nowShowing) return window.SOA_PAGES.nowShowing(pageContext());
     if (p[1] === "schedule" && window.SOA_PAGES && window.SOA_PAGES.schedule) return window.SOA_PAGES.schedule(pageContext());
-    if (p[1] === "regulations" && window.SOA_PAGES && window.SOA_PAGES.regulations) return window.SOA_PAGES.regulations(pageContext(), p[2] || "");
-    if (p[1] === "privacy" && window.SOA_PAGES && window.SOA_PAGES.privacy) return window.SOA_PAGES.privacy(pageContext(), p[2] || "");
-    if (p[1] === "terms" && window.SOA_PAGES && window.SOA_PAGES.terms) return window.SOA_PAGES.terms(pageContext(), p[2] || "");
+    if (p[1] === "regulations" || p[1] === "privacy" || p[1] === "terms") {
+      var pageKey = p[1], subArg = p[2] || "";
+      if (window.SOA_PAGES && window.SOA_PAGES[pageKey]) {
+        return window.SOA_PAGES[pageKey](pageContext(), subArg);
+      }
+      var aliveReg = current();
+      show('<div class="skel" style="height:360px;border-radius:16px"></div>');
+      loadScript("js/regulations.js").then(function () {
+        if (aliveReg() && window.SOA_PAGES && window.SOA_PAGES[pageKey]) {
+          window.SOA_PAGES[pageKey](pageContext(), subArg);
+        }
+      }).catch(function (err) {
+        if (aliveReg()) show(errorBox(err));
+      });
+      return;
+    }
     if (p[1] === "movie" && p[2]) return movie(p[2]);
     if (p[1] === "book" && p[3]) return book(p[2], p[3]);
     if (p[1] === "pay" && p[2]) return pay(p[2]);
