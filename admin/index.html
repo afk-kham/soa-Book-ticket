@@ -465,7 +465,12 @@ document.getElementById("btn-reload").onclick = function () { health(); data(); 
 
 health();
 data();
-setInterval(health, 10000);
+setInterval(function () {
+  if (document.visibilityState !== "hidden") health();
+}, 10000);
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState === "visible") health();
+});
 </script>
 </body>
 </html>

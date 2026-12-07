@@ -48,7 +48,21 @@
 
   /* ---------- Quản lý vòng đời trang & hẹn giờ ---------- */
   var timers = [], leaveHooks = [], page = 0, _accountDirty = false;
-  function every(fn, ms) { timers.push(setInterval(fn, ms)); }
+  function every(fn, ms) {
+    // U2: tạm dừng polling khi tab bị ẩn, đồng bộ ngay khi người dùng quay lại tab
+    var id = setInterval(function () {
+      if (document.visibilityState === "hidden") return;
+      fn();
+    }, ms);
+    timers.push(id);
+    if (ms >= 3000) {
+      var onVis = function () {
+        if (document.visibilityState === "visible") fn();
+      };
+      document.addEventListener("visibilitychange", onVis);
+      onLeave(function () { document.removeEventListener("visibilitychange", onVis); });
+    }
+  }
   function onLeave(fn) { leaveHooks.push(fn); }
   function leave() {
     timers.forEach(clearInterval);
