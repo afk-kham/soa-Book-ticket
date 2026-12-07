@@ -98,8 +98,8 @@
 | ID | Mô tả | Trạng thái | Bằng chứng kiểm chứng | Commit |
 |---|---|---|---|---|
 | F1 | Cho xem sơ đồ ghế khi chưa đăng nhập; chỉ yêu cầu đăng nhập khi bấm "Giữ ghế & thanh toán" | DONE | Removed eager `needLogin()` in `book()`, deferred login to `#hold` with `sessionStorage` seat draft restoration (`F1_OK`) | `0638b16` |
-| F2 | Gộp `#/pay` & `#/confirm-pay` (hoặc tự gửi OTP khi vào), resend 30s, email che, đồng hồ giữ ghế rõ | DONE | Embedded inline OTP + autoSend + 30s resend + masked email directly in `#/pay` and autoSend in `#/confirm-pay` (`F2_OK`) | `F2_COMMIT` |
-| F3 | Đăng ký: đánh dấu `*` bắt buộc, thêm xác nhận mật khẩu; Đăng xuất hỏi xác nhận khi `_accountDirty` | TODO | — | — |
+| F2 | Gộp `#/pay` & `#/confirm-pay` (hoặc tự gửi OTP khi vào), resend 30s, email che, đồng hồ giữ ghế rõ | DONE | Embedded inline OTP + autoSend + 30s resend + masked email directly in `#/pay` and autoSend in `#/confirm-pay` (`F2_OK`) | `f4cd144` |
+| F3 | Đăng ký: đánh dấu `*` bắt buộc, thêm xác nhận mật khẩu; Đăng xuất hỏi xác nhận khi `_accountDirty` | DONE | Added `*` required markers, `#e required`, `#p2` confirm password + validation, and `_accountDirty` logout confirmDialog (`F3_OK`) | `F3_COMMIT` |
 | F4 | Quên mật khẩu qua OTP email (hoặc ghi rõ ngoài phạm vi nếu không phù hợp) | TODO | — | — |
 | F5 | Client `#/my` dùng snapshot thay vì tải toàn bộ `/api/movies` & `/api/showtimes`; Admin phân trang bảng, `payment.html` lọc nhiều tiêu chí, bỏ gọi trùng `/api/showtimes` | TODO | — | — |
 

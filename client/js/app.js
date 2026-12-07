@@ -795,11 +795,23 @@
     var lo = $("#logout");
     if (lo) {
       lo.onclick = function () {
-        user = null;
-        sessionStorage.removeItem("soa.user");
-        toast("Đã đăng xuất thành công");
-        location.hash = "#/";
-        nav();
+        function doLogout() {
+          _accountDirty = false;
+          user = null;
+          sessionStorage.removeItem("soa.user");
+          toast("Đã đăng xuất thành công");
+          location.hash = "#/";
+          nav();
+        }
+        if (_accountDirty) {
+          confirmDialog(
+            "Thay đổi chưa được lưu",
+            "Bạn đang có chỉnh sửa hồ sơ chưa lưu. Bạn có chắc muốn đăng xuất và bỏ thay đổi?",
+            doLogout
+          );
+          return;
+        }
+        doLogout();
       };
     }
   }
@@ -2683,22 +2695,30 @@
       '<div id="err"></div>' +
 
       '<div class="mb-3">' +
-      '<label class="form-label small text-secondary" for="u">Tên đăng nhập</label>' +
+      '<label class="form-label small text-secondary" for="u">Tên đăng nhập <span class="text-danger" aria-hidden="true">*</span></label>' +
       '<input class="form-control bg-secondary-subtle border-secondary" id="u" autocomplete="username" required placeholder="Nhập tên tài khoản">' +
       "</div>" +
 
       (reg ? '<div class="mb-3">' +
-        '<label class="form-label small text-secondary" for="e">Email <span class="text-muted">(nhận mã OTP khi thanh toán)</span></label>' +
-        '<input class="form-control bg-secondary-subtle border-secondary" id="e" type="email" autocomplete="email" placeholder="email@domain.com">' +
+        '<label class="form-label small text-secondary" for="e">Email <span class="text-danger" aria-hidden="true">*</span> <span class="text-muted">(nhận mã OTP khi thanh toán)</span></label>' +
+        '<input class="form-control bg-secondary-subtle border-secondary" id="e" type="email" autocomplete="email" required placeholder="email@domain.com">' +
         "</div>" : "") +
 
-      '<div class="mb-4">' +
-      '<label class="form-label small text-secondary" for="p">Mật khẩu</label>' +
+      '<div class="' + (reg ? "mb-3" : "mb-4") + '">' +
+      '<label class="form-label small text-secondary" for="p">Mật khẩu <span class="text-danger" aria-hidden="true">*</span></label>' +
       '<div class="input-group">' +
       '<input class="form-control bg-secondary-subtle border-secondary" id="p" type="password" autocomplete="' + (reg ? "new-password" : "current-password") + '" required' + (reg ? ' minlength="6" placeholder="Tối thiểu 6 ký tự"' : ' placeholder="Nhập mật khẩu"') + ">" +
-      '<button type="button" class="btn btn-outline-secondary" id="eye"><i class="bi bi-eye"></i></button>' +
+      '<button type="button" class="btn btn-outline-secondary" id="eye" aria-label="Hiện hoặc ẩn mật khẩu"><i class="bi bi-eye"></i></button>' +
       "</div>" +
       "</div>" +
+
+      (reg ? '<div class="mb-4">' +
+        '<label class="form-label small text-secondary" for="p2">Xác nhận mật khẩu <span class="text-danger" aria-hidden="true">*</span></label>' +
+        '<div class="input-group">' +
+        '<input class="form-control bg-secondary-subtle border-secondary" id="p2" type="password" autocomplete="new-password" required minlength="6" placeholder="Nhập lại mật khẩu">' +
+        '<button type="button" class="btn btn-outline-secondary" id="eye2" aria-label="Hiện hoặc ẩn mật khẩu xác nhận"><i class="bi bi-eye"></i></button>' +
+        "</div>" +
+        "</div>" : "") +
 
       '<button class="btn btn-primary w-100 py-2 mb-3 font-weight-bold" id="go" type="submit">' +
       (reg ? "Tạo tài khoản ngay" : "Đăng nhập") +
@@ -2732,12 +2752,22 @@
       };
     }
 
+    var eye2Btn = $("#eye2");
+    if (eye2Btn) {
+      eye2Btn.onclick = function () {
+        var p2 = $("#p2"), hidden = p2.type === "password";
+        p2.type = hidden ? "text" : "password";
+        this.innerHTML = hidden ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+      };
+    }
+
     $("#auth").onsubmit = async function (ev) {
       ev.preventDefault();
-      var u = $("#u").value.trim(), p = $("#p").value, eVal = $("#e") ? $("#e").value.trim() : "", err = $("#err"), btn = $("#go"), label = btn.textContent;
+      var u = $("#u").value.trim(), p = $("#p").value, p2 = $("#p2") ? $("#p2").value : "", eVal = $("#e") ? $("#e").value.trim() : "", err = $("#err"), btn = $("#go"), label = btn.textContent;
       var problem = !u ? "Vui lòng nhập tên đăng nhập."
         : !p ? "Vui lòng nhập mật khẩu."
         : reg && p.length < 6 ? "Mật khẩu cần ít nhất 6 ký tự."
+        : reg && p !== p2 ? "Mật khẩu xác nhận không khớp."
         : reg && !eVal ? "Vui lòng nhập email để nhận mã OTP thanh toán."
         : reg && (eVal.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(eVal)) ? "Email không hợp lệ hoặc vượt quá 100 ký tự."
         : "";
