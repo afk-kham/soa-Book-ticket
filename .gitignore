@@ -35,3 +35,11 @@ writable/logs/
 *.exe
 *.test
 .run/
+
+.agents
+report_assets/screenshots/
+services-py/.agents
+services-py/skills-lock.json
+account.txt
+report_verification.md
+backups/
