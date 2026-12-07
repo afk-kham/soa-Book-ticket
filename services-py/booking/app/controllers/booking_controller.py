@@ -1,5 +1,4 @@
 """Controller: đọc request -> kiểm tra đầu vào -> gọi Service -> dựng envelope + mã HTTP. Không viết SQL."""
-import json
 import hashlib
 import json
 import re
