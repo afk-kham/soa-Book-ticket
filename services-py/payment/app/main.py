@@ -1,7 +1,7 @@
 """Entry point FastAPI của Payment Service (cổng 5005)."""
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -63,7 +63,7 @@ def cors_headers(request: Request | None = None) -> dict[str, str]:
 @app.middleware("http")
 async def body_and_cors_middleware(request: Request, call_next):
     if request.method == "OPTIONS":
-        return JSONResponse(status_code=204, content=None, headers=cors_headers(request))
+        return Response(status_code=204, headers=cors_headers(request))
 
     if request.method in {"POST", "PUT", "PATCH"}:
         content_length = request.headers.get("content-length")

@@ -250,6 +250,21 @@
       genres: ["Hành động", "Khoa học viễn tưởng", "Phiêu lưu"],
       featured: true,
       description: "Hai quái thú huyền thoại Godzilla và Kong buộc phải gạt bỏ hiềm khích để cùng hợp lực chống lại Skar King - bạo chúa tàn độc đang thống trị thế giới ngầm Trái Đất Rỗng. Cuộc đại chiến khốc liệt định đoạt tương lai tồn vong của cả nhân loại và muôn loài quái thú."
+    },
+    "doraemon": {
+      slug: "doraemon",
+      title: "Doraemon",
+      titleVi: "Doraemon: Nobita và Lâu Đài Dưới Đáy Biển",
+      posterUrl: "assets/posters/doraemon.jpg",
+      remotePosterUrl: null,
+      backdropUrl: "assets/posters/doraemon.jpg",
+      remoteBackdropUrl: null,
+      youtubeId: "2Ox6aYmhxvw",
+      youtubeIds: ["2Ox6aYmhxvw", "dvU9Mv1cfAw", "nmMzCx98KlI"],
+      ageRating: "P",
+      genres: ["Hoạt hình", "Phiêu lưu", "Gia đình"],
+      featured: false,
+      description: "Chuyến thám hiểm đáy đại dương kỳ thú của Doraemon, Nobita và nhóm bạn khi khám phá nền văn minh bí ẩn và Lâu đài dưới đáy biển sâu."
     }
   };
 
@@ -279,7 +294,8 @@
     [12, "bong-dung-trung-so", "bong-dung-trung-so"],
     [13, "spider-man-across-the-spider-verse", "spider-man-across-the-spider-verse"],
     [14, "nha-ba-nu", "nha-ba-nu"],
-    [15, "godzilla-x-kong", "godzilla-x-kong"]
+    [15, "godzilla-x-kong", "godzilla-x-kong"],
+    [16, "doraemon", "doraemon"]
   ];
 
   ID_MAP.forEach(function (pair) {

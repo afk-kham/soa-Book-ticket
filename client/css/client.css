@@ -322,7 +322,27 @@
 [data-bs-theme="light"] .date.on,
 [data-bs-theme="light"] .date.on b,
 [data-bs-theme="light"] .date.on small {
-  color: #ffffff !important;
+  color: #0b0d12 !important;
+}
+/* Logo, avatar, navigation active pill, filter chips & CTA ở Light Mode dùng vàng rực thống nhất */
+[data-bs-theme="light"] .brand-mark {
+  background: linear-gradient(135deg, #ffcf4d, #f5b301);
+  color: #0b0d12;
+  box-shadow: 0 6px 16px -4px rgba(245, 179, 1, 0.45);
+}
+[data-bs-theme="light"] .user-chip .avatar {
+  background: linear-gradient(135deg, #ffcf4d, #f59e0b);
+  color: #0b0d12;
+}
+[data-bs-theme="light"] .mcard:hover .mcard-btn {
+  background: #ffcf4d;
+  border-color: #d97706;
+  color: #0b0d12;
+  box-shadow: 0 4px 14px rgba(245, 179, 1, 0.35);
+}
+[data-bs-theme="light"] .indicator-progress,
+[data-bs-theme="light"] .reg-progress-bar {
+  background: #f5b301;
 }
 /* Date tabs hiện đại (.soa-date-tab) */
 [data-bs-theme="light"] .soa-date-tab {
@@ -338,18 +358,26 @@
   border-color: var(--cinema-border-light);
   color: var(--cinema-text) !important;
 }
+[data-bs-theme="light"] .mainnav a.active,
+[data-bs-theme="light"] .date.on,
 [data-bs-theme="light"] .soa-date-tab.active,
 [data-bs-theme="light"] .soa-date-tab.on,
 [data-bs-theme="light"] .genre.on,
 [data-bs-theme="light"] .genre.active,
 [data-bs-theme="light"] .genre-pill.on,
 [data-bs-theme="light"] .genre-pill.active,
+[data-bs-theme="light"] .sched-chip.active,
+[data-bs-theme="light"] .qr-mode-btn.active,
+[data-bs-theme="light"] .genre-arrow-btn:hover,
+[data-bs-theme="light"] .carousel-nav-btn:hover,
+[data-bs-theme="light"] .footer-social-btn:hover,
 [data-bs-theme="light"] .soa-step.active .soa-step-num,
 [data-bs-theme="light"] .steps .step.on i,
 [data-bs-theme="light"] .confirm-step.active {
   background: #f5b301 !important;
   border-color: #d97706 !important;
   color: #0b0d12 !important;
+  box-shadow: 0 4px 12px -2px rgba(245, 179, 1, 0.35);
 }
 [data-bs-theme="light"] .soa-date-tab.active b,
 [data-bs-theme="light"] .soa-date-tab.active small,

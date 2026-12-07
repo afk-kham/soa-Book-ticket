@@ -1845,6 +1845,7 @@
     if (o.b.status === "PAID") { location.hash = "#/ticket/" + id; return; }
     if (o.b.status === "CANCELLED") { expired(o); return; }
 
+    try {
     var b = o.b, deadline = toDate(b.expiresAt);
     var priceNotice = sessionStorage.getItem("soa.priceNotice");
     if (priceNotice) sessionStorage.removeItem("soa.priceNotice");
@@ -1923,7 +1924,7 @@
       '<div class="panel-head d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">' +
       '<div>' +
         '<h1 class="fs-5 mb-1 fw-bold"><i class="bi bi-shield-check text-warning me-2"></i>Thanh toán đơn ' + esc(code(b)) + '</h1>' +
-        '<div class="small text-secondary">Số tiền cần thanh toán: <b class="text-warning">' + esc(vnd(b.totalPrice)) + '</b></div>' +
+        '<div class="small text-secondary">Số tiền cần thanh toán: <b class="text-warning">' + esc(money(b.totalPrice)) + '</b></div>' +
       '</div>' +
       '<span class="badge status-PENDING px-3 py-1 rounded-pill">Chờ thanh toán</span>' +
       "</div>" +
@@ -2153,6 +2154,12 @@
     tick();
     every(tick, 1000);
     schedulePoll();
+    } catch (renderErr) {
+      if (alive()) {
+        show(back("#/my", "Vé của tôi") + errorBox(renderErr, true));
+        bindRetry(function () { pay(id); });
+      }
+    }
   }
 
   function expired(o) {

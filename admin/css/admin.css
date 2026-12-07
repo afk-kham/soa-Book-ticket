@@ -216,6 +216,24 @@
   background: rgba(217, 119, 6, 0.14);
   color: #b45309 !important;
 }
+[data-bs-theme="light"] .sidebar h1 .logo,
+[data-bs-theme="light"] .sidebar .sidebar-brand .logo {
+  background: linear-gradient(135deg, #f5b301, #f97316);
+  color: #0b0d12;
+}
+[data-bs-theme="light"] .flow .node.main {
+  background: #f5b301;
+  border-color: #d97706;
+  color: #0b0d12;
+}
+:where([data-bs-theme="light"] button, [data-bs-theme="light"] .btn) {
+  background: #f5b301;
+  color: #0b0d12;
+}
+:where([data-bs-theme="light"] button, [data-bs-theme="light"] .btn):hover {
+  background: #ffcf4d;
+  color: #0b0d12;
+}
 [data-bs-theme="light"] button.ghost {
   color: var(--cinema-text);
   border-color: var(--cinema-border);
