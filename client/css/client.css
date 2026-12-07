@@ -139,11 +139,40 @@
   background-color: var(--cinema-surface-2) !important;
   color: var(--cinema-text) !important;
 }
+.btn-outline-light.theme-toggle-btn {
+  --bs-btn-color: var(--cinema-text);
+  --bs-btn-border-color: var(--cinema-border-light);
+  --bs-btn-hover-color: var(--cinema-text);
+  --bs-btn-hover-bg: var(--cinema-surface-2);
+  --bs-btn-hover-border-color: var(--cinema-gold);
+  --bs-btn-active-color: var(--cinema-text);
+  --bs-btn-active-bg: var(--cinema-surface-3);
+  --bs-btn-active-border-color: var(--cinema-gold);
+  --bs-btn-focus-shadow-rgb: 245, 179, 1;
+}
+.btn-outline-light.theme-toggle-btn:focus-visible {
+  background-color: transparent;
+  color: var(--cinema-text);
+  border-color: var(--cinema-gold);
+  box-shadow: none;
+}
+.btn-outline-light.theme-toggle-btn:hover:focus-visible {
+  background-color: var(--cinema-surface-2);
+}
 [data-bs-theme="light"] .btn-outline-light {
+  --bs-btn-color: var(--cinema-text);
+  --bs-btn-border-color: var(--cinema-border-light);
+  --bs-btn-hover-color: var(--cinema-text);
+  --bs-btn-hover-bg: var(--cinema-surface-2);
+  --bs-btn-hover-border-color: var(--cinema-text-muted);
+  --bs-btn-active-color: var(--cinema-text);
+  --bs-btn-active-bg: var(--cinema-surface-3);
+  --bs-btn-active-border-color: var(--cinema-text-muted);
   color: var(--cinema-text);
   border-color: var(--cinema-border-light);
 }
-[data-bs-theme="light"] .btn-outline-light:hover {
+[data-bs-theme="light"] .btn-outline-light:hover,
+[data-bs-theme="light"] .btn-outline-light:active {
   background-color: var(--cinema-surface-2);
   color: var(--cinema-text);
   border-color: var(--cinema-text-muted);
