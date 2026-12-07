@@ -110,12 +110,12 @@
 | W2 | Bàn phím: `<tr class="clickable">` tabindex+Enter/Space; bỏ lồng `<button>` trong `<a>`; `:focus-within` overlay; `:focus-visible` | DONE | Added keyboard row activation in `common.js`, stretched-link `<article class="mcard">` in `app.js`, `:focus-within` & `:focus-visible` (`W2_OK`) | `34eb8e2` |
 | W3 | Focus trap + trả focus cho modal/drawer Admin; chặn phím mũi tên carousel khi đang nhập input; polling giữ focus | DONE | Global Tab focus trap + drawer focus restore in `common.js`; carousel ignores arrow keys in inputs; `my()` polling preserves focus (`W3_OK`) | `c4a4cef` |
 | W4 | `<label for>` tự động trong `openForm()` và các field thiếu; `aria-live="polite"` `#toasts`; 1 `<h1>`/trang; skip-to-content | DONE | Auto `id`/`for` in `openForm()`, `for="f-movie"`, `aria-live="polite"` `#toasts`, single `<h1>` per page (Hero & Admin), `.skip-link` (`W4_OK`) | `c9838c1` |
-| W5 | Vùng chạm >= 24×24px (44px mobile): `.soa-search-clear`, indicator hero, ghế 390px | DONE | `.soa-search-clear` 28×28px, `.indicator-bar` 44×24px hitbox, 34×34px mobile `.seat-btn` with scrollable `.hall` | `W5_COMMIT` |
+| W5 | Vùng chạm >= 24×24px (44px mobile): `.soa-search-clear`, indicator hero, ghế 390px | DONE | `.soa-search-clear` 28×28px, `.indicator-bar` 44×24px hitbox, 34×34px mobile `.seat-btn` with scrollable `.hall` | `f4f6e55` |
 
 ### Responsive & Hiệu năng cảm nhận
 | ID | Mô tả | Trạng thái | Bằng chứng kiểm chứng | Commit |
 |---|---|---|---|---|
-| X1 | Navbar Client `< 640px` gom vào hamburger/offcanvas 1 hàng; sơ đồ ghế 390px không tràn | TODO | — | — |
+| X1 | Navbar Client `< 640px` gom vào hamburger/offcanvas 1 hàng; sơ đồ ghế 390px không tràn | DONE | Added Bootstrap Offcanvas `#mobileNavDrawer` + 1-row `< 640px` topbar + contained `.seat-panel` scroll (`X1_OK`) | `X1_COMMIT` |
 | X2 | `-webkit-backdrop-filter`, fallback `100vh`, `@media (prefers-reduced-motion)` cho Admin | TODO | — | — |
 | X3 | LCP: bỏ `loading="lazy"` + `fetchpriority="high"` slide Hero đầu; lazy backdrop slide sau; lazy YouTube API | TODO | — | — |
 | X4 | `defer` + `?v=` cho script Client; lazy-load `regulations.js`, `qr.js`, `barcode.js` | TODO | — | — |

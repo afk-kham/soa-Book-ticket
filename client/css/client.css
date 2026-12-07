@@ -1296,6 +1296,36 @@ main#view {
   opacity: 1;
   pointer-events: auto;
 }
+.mobile-menu-btn {
+  display: none;
+  min-width: 40px;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+}
+@media (max-width: 640px) {
+  .topbar-in {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 8px 12px;
+    min-height: 56px;
+  }
+  .topbar .mainnav {
+    display: none;
+  }
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+  .topbar .account .btn {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .seat-panel {
+    max-width: 100%;
+    overflow: hidden;
+  }
+}
+
 .skip-link {
   position: absolute;
   left: -9999px;

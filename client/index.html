@@ -33,10 +33,25 @@
         <span class="brand-mark">▶</span>
         <span>SOA<b>Cinema</b></span>
       </a>
-      <nav class="mainnav" id="mainnav"></nav>
-      <div class="account" id="account"></div>
+      <nav class="mainnav" id="mainnav" aria-label="Điều hướng chính"></nav>
+      <div class="d-flex align-items-center gap-2">
+        <div class="account" id="account"></div>
+        <button type="button" class="btn btn-outline-light btn-sm mobile-menu-btn" id="mobileNavBtn" data-bs-toggle="offcanvas" data-bs-target="#mobileNavDrawer" aria-controls="mobileNavDrawer" aria-label="Mở menu điều hướng">
+          <i class="bi bi-list fs-5" aria-hidden="true"></i>
+        </button>
+      </div>
     </div>
   </header>
+
+  <div class="offcanvas offcanvas-end" tabindex="-1" id="mobileNavDrawer" aria-labelledby="mobileNavDrawerLabel">
+    <div class="offcanvas-header border-bottom border-secondary">
+      <h5 class="offcanvas-title fw-bold" id="mobileNavDrawerLabel"><span class="text-warning me-1">▶</span>SOA Cinema</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Đóng menu"></button>
+    </div>
+    <div class="offcanvas-body">
+      <nav class="d-flex flex-column gap-2" id="mobileNavLinks" aria-label="Menu di động"></nav>
+    </div>
+  </div>
 
   <main id="view" tabindex="-1"></main>
 

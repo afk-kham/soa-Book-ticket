@@ -750,6 +750,23 @@
       return '<a href="' + l[0] + '" class="' + (l[2] ? "active" : "") + '"' + (l[2] ? ' aria-current="page"' : "") + ">" + l[1] + "</a>";
     }).join("");
 
+    var mLinks = $("#mobileNavLinks");
+    if (mLinks) {
+      mLinks.innerHTML = links.map(function (l) {
+        return '<a href="' + l[0] + '" class="btn text-start py-2 px-3 ' + (l[2] ? "btn-primary fw-bold" : "btn-ghost") + '"' + (l[2] ? ' aria-current="page"' : "") + ">" + l[1] + "</a>";
+      }).join("") + '<hr class="border-secondary my-2">' +
+      '<a href="#/regulations" class="btn btn-ghost text-start py-2 px-3">Quy chế rạp chiếu</a>';
+      $$("#mobileNavLinks a").forEach(function (a) {
+        a.onclick = function () {
+          var dr = $("#mobileNavDrawer");
+          if (dr && window.bootstrap && bootstrap.Offcanvas) {
+            var inst = bootstrap.Offcanvas.getInstance(dr);
+            if (inst) inst.hide();
+          }
+        };
+      });
+    }
+
     $$(".cinema-footer a[href^='#/']").forEach(function (a) {
       var target = a.getAttribute("href");
       var isCur =
