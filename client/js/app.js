@@ -1902,18 +1902,27 @@
       "</div>";
 
     var methodTabsHtml =
-      '<div class="row g-2 mb-4" role="radiogroup" aria-label="Chọn phương thức thanh toán">' +
-        '<div class="col-12 col-sm-6">' +
-          '<button type="button" class="btn w-100 text-start p-3 border method-pick active" data-method="BANK_TRANSFER" aria-checked="true" role="radio">' +
-            '<div class="fw-bold"><i class="bi bi-qr-code-scan text-warning me-2"></i>QR chuyển khoản (OTP)</div>' +
-            '<div class="small text-secondary mt-1">Quét QR hoặc xác nhận OTP email ngay tại đây</div>' +
-          "</button>" +
-        "</div>" +
-        '<div class="col-12 col-sm-6">' +
-          '<button type="button" class="btn w-100 text-start p-3 border method-pick" data-method="VNPAY" aria-checked="false" role="radio">' +
-            '<div class="fw-bold"><i class="bi bi-credit-card text-warning me-2"></i>VNPAY Sandbox</div>' +
-            '<div class="small text-secondary mt-1">Chuyển sang cổng VNPAY thử nghiệm</div>' +
-          "</button>" +
+      '<div class="mb-4">' +
+        '<div class="small fw-semibold text-uppercase text-secondary mb-2">Chọn phương thức thanh toán</div>' +
+        '<div class="row g-2" role="radiogroup" aria-label="Chọn phương thức thanh toán">' +
+          '<div class="col-12 col-sm-6">' +
+            '<button type="button" class="btn w-100 h-100 text-start p-3 method-pick active" data-method="BANK_TRANSFER" aria-checked="true" role="radio">' +
+              '<div class="method-pick-head">' +
+                '<span class="fw-bold"><i class="bi bi-qr-code-scan text-warning me-2"></i>QR chuyển khoản (OTP)</span>' +
+                '<span class="method-radio" aria-hidden="true"></span>' +
+              '</div>' +
+              '<div class="small text-secondary mt-1">Quét mã QR hoặc nhập OTP email ngay tại đây</div>' +
+            "</button>" +
+          "</div>" +
+          '<div class="col-12 col-sm-6">' +
+            '<button type="button" class="btn w-100 h-100 text-start p-3 method-pick" data-method="VNPAY" aria-checked="false" role="radio">' +
+              '<div class="method-pick-head">' +
+                '<span class="fw-bold"><i class="bi bi-credit-card text-warning me-2"></i>VNPAY Sandbox</span>' +
+                '<span class="method-radio" aria-hidden="true"></span>' +
+              '</div>' +
+              '<div class="small text-secondary mt-1">Thanh toán qua cổng VNPAY thử nghiệm</div>' +
+            "</button>" +
+          "</div>" +
         "</div>" +
       "</div>";
 

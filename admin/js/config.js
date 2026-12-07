@@ -46,7 +46,7 @@ window.SOA = (function () {
       payment:      s("payment", "Payment", 5005, "TV5", "/api/payment", "Python / FastAPI", "payment.db · SQLite", "Thanh toán"),
       notification: s("notification", "Notification", 5006, "TV6", "/api/notify/logs", "Python / FastAPI", "notification.db · SQLite", "Thông báo")
     },
-    paymentMethods: [{value: "BANK_TRANSFER", label: "QR chuyển khoản"}, {value: "VNPAY", label: "VNPAY Sandbox"}, {value: "CASH", label: "Tiền mặt tại quầy"}],
+    paymentMethods: [{value: "BANK_TRANSFER", label: "QR chuyển khoản"}, {value: "VNPAY", label: "VNPAY Sandbox"}, {value: "MOMO", label: "MOMO"}],
     // Trang đặt vé của khách: nếu đang đi qua Gateway thì trỏ thẳng về root Gateway
     clientBase: gw ? (gw.replace(/\/+$/, "") + "/") : ("http://" + host + ":8080")
   };

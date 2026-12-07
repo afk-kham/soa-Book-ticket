@@ -29,7 +29,7 @@
       <option value="">Tất cả phương thức</option>
       <option value="BANK_TRANSFER">QR chuyển khoản</option>
       <option value="VNPAY">VNPAY Sandbox</option>
-      <option value="CASH">Tiền mặt</option>
+      <option value="MOMO">MOMO</option>
     </select>
     <button id="btn-filter" class="btn btn-secondary"><i class="bi bi-funnel me-1"></i>Lọc</button>
     <button id="btn-clear" class="btn btn-ghost">Xóa lọc</button>
@@ -38,10 +38,10 @@
 </div>
 
 <script src="../vendor/bootstrap/bootstrap.bundle.min.js"></script>
-<script src="../js/config.js?v=20261103"></script>
-<script src="../js/common.js?v=20261103"></script>
+<script src="../js/config.js?v=20261207f"></script>
+<script src="../js/common.js?v=20261207f"></script>
 <script>
-Admin.shell("payment", "Lịch sử thanh toán", "Nhật ký các giao dịch phát sinh qua QR chuyển khoản, VNPAY Sandbox hoặc Tiền mặt");
+Admin.shell("payment", "Lịch sử thanh toán", "Nhật ký các giao dịch phát sinh qua QR chuyển khoản, VNPAY Sandbox hoặc MOMO");
 document.getElementById("page-actions").innerHTML = '<button class="secondary" id="btn-reload"><i class="bi bi-arrow-clockwise me-1"></i> Làm mới</button>';
 
 async function load() {

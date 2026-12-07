@@ -46,7 +46,10 @@
   function badge(v, label) { return '<span class="badge ' + esc(v) + '">' + esc(label || v) + "</span>"; }
   function methodLabel(v) {
     var m = (window.SOA.paymentMethods || []).filter(function (x) { return x.value === v; })[0];
-    return m ? m.label : v;
+    if (m) return m.label;
+    if (v === "MOMO") return "MOMO";
+    if (v === "CASH") return "Tiền mặt";
+    return v;
   }
   var PAY_ST = { PAID: "Thành công", FAILED: "Thất bại" };
   function payStatus(v) { return badge(v, PAY_ST[v] || v); }
