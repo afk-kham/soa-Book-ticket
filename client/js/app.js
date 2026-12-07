@@ -2502,12 +2502,18 @@
       }
 
       if (first) {
-        var info = await Promise.all([
-          soft("movie", "/api/movies", []),
-          soft("showtime", "/api/showtimes", [])
-        ]);
-        movies = byId(enrichMovies(info[0]));
-        shows = byId(info[1]);
+        var missingM = {}, missingS = {};
+        rows.forEach(function (b) {
+          if (!b.movieTitle && b.movieId) missingM[b.movieId] = true;
+          if ((!b.cinema || !b.showTime) && b.showtimeId) missingS[b.showtimeId] = true;
+        });
+        var mIds = Object.keys(missingM), sIds = Object.keys(missingS);
+        if (mIds.length || sIds.length) {
+          var fetchedM = await Promise.all(mIds.map(function (id) { return soft("movie", "/api/movies/" + encodeURIComponent(id), null); }));
+          var fetchedS = await Promise.all(sIds.map(function (id) { return soft("showtime", "/api/showtimes/" + encodeURIComponent(id), null); }));
+          movies = byId(enrichMovies(fetchedM.filter(Boolean)));
+          shows = byId(fetchedS.filter(Boolean));
+        }
       }
 
       if (!alive()) return false;
@@ -2571,9 +2577,9 @@
       }
 
       listEl.innerHTML = '<div class="tlist">' + list.map(function (b) {
-        var mv = movies[b.movieId] || { title: "Phim", genre: "" };
-        var s = shows[b.showtimeId];
-        var w = s ? when(s.time) : null;
+        var mv = movies[b.movieId] || enrichMovie({ id: b.movieId, title: b.movieTitle || ("Phim #" + b.movieId), genre: b.movieGenre || "" });
+        var s = shows[b.showtimeId] || (b.showTime || b.cinema ? { id: b.showtimeId, cinema: b.cinema || "", room: b.room || "", time: b.showTime || "", price: b.unitPrice } : null);
+        var w = s && s.time ? when(s.time) : null;
         var right;
 
         if (b.status === "PENDING") {

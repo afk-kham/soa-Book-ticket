@@ -100,8 +100,8 @@
 | F1 | Cho xem sơ đồ ghế khi chưa đăng nhập; chỉ yêu cầu đăng nhập khi bấm "Giữ ghế & thanh toán" | DONE | Removed eager `needLogin()` in `book()`, deferred login to `#hold` with `sessionStorage` seat draft restoration (`F1_OK`) | `0638b16` |
 | F2 | Gộp `#/pay` & `#/confirm-pay` (hoặc tự gửi OTP khi vào), resend 30s, email che, đồng hồ giữ ghế rõ | DONE | Embedded inline OTP + autoSend + 30s resend + masked email directly in `#/pay` and autoSend in `#/confirm-pay` (`F2_OK`) | `f4cd144` |
 | F3 | Đăng ký: đánh dấu `*` bắt buộc, thêm xác nhận mật khẩu; Đăng xuất hỏi xác nhận khi `_accountDirty` | DONE | Added `*` required markers, `#e required`, `#p2` confirm password + validation, and `_accountDirty` logout confirmDialog (`F3_OK`) | `1c4868a` |
-| F4 | Quên mật khẩu qua OTP email (hoặc ghi rõ ngoài phạm vi nếu không phù hợp) | DONE | Implemented `/api/password-reset/request` & `/confirm` (domain-separated `pwr_` OTP, blocks ADMIN, gateway rate-limited) + Client `#/forgot` + `test_password_reset.py` (`F4_OK`) | `F4_COMMIT` |
-| F5 | Client `#/my` dùng snapshot thay vì tải toàn bộ `/api/movies` & `/api/showtimes`; Admin phân trang bảng, `payment.html` lọc nhiều tiêu chí, bỏ gọi trùng `/api/showtimes` | TODO | — | — |
+| F4 | Quên mật khẩu qua OTP email (hoặc ghi rõ ngoài phạm vi nếu không phù hợp) | DONE | Implemented `/api/password-reset/request` & `/confirm` (domain-separated `pwr_` OTP, blocks ADMIN, gateway rate-limited) + Client `#/forgot` + `test_password_reset.py` (`F4_OK`) | `4b72f8a` |
+| F5 | Client `#/my` dùng snapshot thay vì tải toàn bộ `/api/movies` & `/api/showtimes`; Admin phân trang bảng, `payment.html` lọc nhiều tiêu chí, bỏ gọi trùng `/api/showtimes` | DONE | `#/my` uses booking snapshots, `Admin.table()` pagination (20/page), `payment.html` status/method filters, removed duplicate `/api/showtimes` GET (`F5_ALL_OK`) | `F5_COMMIT` |
 
 ### Tiếp cận WCAG 2.2 AA
 | ID | Mô tả | Trạng thái | Bằng chứng kiểm chứng | Commit |

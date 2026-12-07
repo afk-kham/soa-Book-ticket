@@ -41,11 +41,7 @@ var page = Admin.crudPage({
     return "/api/showtimes" + (filter.value ? "?movieId=" + encodeURIComponent(filter.value) : "");
   },
   beforeLoad: async function () {
-    try {
-      allShowtimes = await Admin.api("showtime", "GET", "/api/showtimes");
-    } catch (e) {
-      allShowtimes = null;
-    }
+    // F5: Bỏ gọi trùng GET /api/showtimes (crudPage tự gọi listPath và truyền rows vào toPayload)
     try {
       var prevFilter = filter.value;
       var mList = await Admin.api("movie", "GET", "/api/movies");

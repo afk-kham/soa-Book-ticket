@@ -16,7 +16,21 @@
 <div id="app">
   <div id="stats"></div>
   <div class="card toolbar d-flex flex-wrap gap-2 align-items-center">
+    <label for="f-booking" class="small text-secondary mb-0">Mã đơn:</label>
     <input id="f-booking" class="form-control w-auto" type="number" min="1" placeholder="Nhập mã đơn đặt vé">
+    <label for="f-status" class="small text-secondary mb-0 ms-2">Trạng thái:</label>
+    <select id="f-status" class="form-select w-auto">
+      <option value="">Tất cả trạng thái</option>
+      <option value="PAID">Thành công</option>
+      <option value="FAILED">Thất bại</option>
+    </select>
+    <label for="f-method" class="small text-secondary mb-0 ms-2">Phương thức:</label>
+    <select id="f-method" class="form-select w-auto">
+      <option value="">Tất cả phương thức</option>
+      <option value="BANK_TRANSFER">QR chuyển khoản</option>
+      <option value="VNPAY">VNPAY Sandbox</option>
+      <option value="CASH">Tiền mặt</option>
+    </select>
     <button id="btn-filter" class="btn btn-secondary"><i class="bi bi-funnel me-1"></i>Lọc</button>
     <button id="btn-clear" class="btn btn-ghost">Xóa lọc</button>
   </div>
@@ -32,16 +46,23 @@ document.getElementById("page-actions").innerHTML = '<button class="secondary" i
 
 async function load() {
   Admin.clearError();
-  var list = document.getElementById("list"), b = document.getElementById("f-booking").value.trim();
+  var list = document.getElementById("list");
+  var b = document.getElementById("f-booking").value.trim();
+  var st = document.getElementById("f-status").value;
+  var mt = document.getElementById("f-method").value;
   Admin.loading(list);
   try {
-    var rows = await Admin.api("payment", "GET", "/api/payment" + (b ? "?bookingId=" + encodeURIComponent(b) : ""));
+    var rawRows = await Admin.api("payment", "GET", "/api/payment" + (b ? "?bookingId=" + encodeURIComponent(b) : ""));
+    var rows = rawRows.filter(function (r) {
+      return (!st || r.status === st) && (!mt || r.method === mt);
+    });
     var paid = rows.filter(function (r) { return r.status === "PAID"; }), by = {};
     paid.forEach(function (r) { by[r.method] = (by[r.method] || 0) + 1; });
     var top = Object.keys(by).sort(function (x, y) { return by[y] - by[x]; })[0];
+    var isFiltered = Boolean(b || st || mt);
 
     Admin.stats(document.getElementById("stats"), [
-      { label: "Tổng giao dịch" + (b ? " (đang lọc)" : ""), value: rows.length },
+      { label: "Tổng giao dịch" + (isFiltered ? " (đang lọc)" : ""), value: rows.length },
       { label: "Thành công", value: paid.length, hint: rows.length ? Math.round(paid.length / rows.length * 100) + "% tổng số" : "" },
       { label: "Thất bại", value: rows.length - paid.length },
       { label: "Tổng tiền thu", value: Admin.money(paid.reduce(function (t, r) { return t + Number(r.amount || 0); }, 0)), hint: top ? "Ưa chuộng: " + Admin.methodLabel(top) : "" }
@@ -63,8 +84,15 @@ async function load() {
 }
 
 document.getElementById("btn-filter").onclick = load;
+document.getElementById("f-status").onchange = load;
+document.getElementById("f-method").onchange = load;
 document.getElementById("f-booking").onkeydown = function (e) { if (e.key === "Enter") load(); };
-document.getElementById("btn-clear").onclick = function () { document.getElementById("f-booking").value = ""; load(); };
+document.getElementById("btn-clear").onclick = function () {
+  document.getElementById("f-booking").value = "";
+  document.getElementById("f-status").value = "";
+  document.getElementById("f-method").value = "";
+  load();
+};
 document.getElementById("btn-reload").onclick = load;
 
 load();

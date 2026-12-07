@@ -802,17 +802,49 @@
           '<span class="count"></span>' +
         '</div>'
       : "";
-    el.innerHTML = tools + '<div class="table-wrap"><table><thead><tr>' + head + "</tr></thead><tbody>" + html.join("") + "</tbody></table></div>";
+    el.innerHTML = tools + '<div class="table-wrap"><table><thead><tr>' + head + "</tr></thead><tbody>" + html.join("") + '</tbody></table></div><div class="table-pager d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3"></div>';
 
-    var tbody = el.querySelector("tbody"), trs = Array.prototype.slice.call(tbody.children), count = el.querySelector(".count");
+    var tbody = el.querySelector("tbody"), trs = Array.prototype.slice.call(tbody.children), count = el.querySelector(".count"), pager = el.querySelector(".table-pager");
+    var pageSize = Number(opts.pageSize) > 0 ? Number(opts.pageSize) : 20;
+    var curPage = 1, lastQuery = "", matched = trs.slice();
+
+    function renderPage() {
+      var total = matched.length;
+      var totalPages = Math.max(1, Math.ceil(total / pageSize));
+      if (curPage > totalPages) curPage = totalPages;
+      if (curPage < 1) curPage = 1;
+      var start = (curPage - 1) * pageSize, end = start + pageSize;
+      trs.forEach(function (tr) { tr.style.display = "none"; });
+      for (var k = start; k < Math.min(end, total); k++) {
+        matched[k].style.display = "";
+      }
+      if (count) count.textContent = (lastQuery ? total + " / " : "") + rows.length + " bản ghi";
+      if (!pager) return;
+      if (total <= pageSize) {
+        pager.innerHTML = "";
+        pager.classList.add("d-none");
+        return;
+      }
+      pager.classList.remove("d-none");
+      pager.innerHTML =
+        '<small class="text-secondary">Hiển thị ' + (start + 1) + "–" + Math.min(end, total) + " / " + total + " bản ghi</small>" +
+        '<div class="d-flex align-items-center gap-2">' +
+          '<button type="button" class="btn btn-sm btn-outline-secondary pg-prev"' + (curPage <= 1 ? " disabled" : "") + '>Trước</button>' +
+          '<span class="small text-secondary">Trang ' + curPage + " / " + totalPages + "</span>" +
+          '<button type="button" class="btn btn-sm btn-outline-secondary pg-next"' + (curPage >= totalPages ? " disabled" : "") + '>Sau</button>' +
+        '</div>';
+      var prev = pager.querySelector(".pg-prev"), next = pager.querySelector(".pg-next");
+      if (prev) prev.onclick = function () { if (curPage > 1) { curPage--; renderPage(); } };
+      if (next) next.onclick = function () { if (curPage < totalPages) { curPage++; renderPage(); } };
+    }
+
     function filter(q) {
-      var n = 0; q = q.toLowerCase();
-      trs.forEach(function (tr) {
-        var hit = !q || tr.textContent.toLowerCase().indexOf(q) >= 0;
-        tr.style.display = hit ? "" : "none";
-        if (hit) n++;
+      lastQuery = q.toLowerCase();
+      curPage = 1;
+      matched = trs.filter(function (tr) {
+        return !lastQuery || tr.textContent.toLowerCase().indexOf(lastQuery) >= 0;
       });
-      if (count) count.textContent = (q ? n + " / " : "") + rows.length + " bản ghi";
+      renderPage();
     }
     if (opts.search) {
       var searchWrap = el.querySelector(".table-tools .soa-search");
@@ -843,6 +875,8 @@
         };
       }
       filter("");
+    } else {
+      renderPage();
     }
     if (opts.onRowClick) tbody.addEventListener("click", function (ev) {
       if (ev.target.closest("button,a,input")) return;
