@@ -31,10 +31,11 @@ class Reply:
 
 
 def _default_transport() -> httpx.AsyncHTTPTransport:
-    # IPv4: "localhost" trên Windows ra ::1 trước trong khi các service chỉ nghe 0.0.0.0, mỗi lời gọi sẽ
-    # trễ vô ích (thay ConnectIPv4FirstAsync). Không giữ kết nối: service kia đóng kết nối rảnh đúng lúc
-    # đang gửi thì POST /api/payment sẽ báo lỗi giả.
-    return httpx.AsyncHTTPTransport(local_address="0.0.0.0", limits=httpx.Limits(max_keepalive_connections=0))
+    # P3: bật keep-alive pooling hợp lý để tái sử dụng kết nối TCP nội bộ giữa các microservice
+    return httpx.AsyncHTTPTransport(
+        local_address="0.0.0.0",
+        limits=httpx.Limits(max_connections=50, max_keepalive_connections=20, keepalive_expiry=15.0),
+    )
 
 
 class UpstreamClient:

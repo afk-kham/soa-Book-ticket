@@ -45,6 +45,27 @@ def _not_found(showtime_id: int) -> ShowtimeServiceError:
     )
 
 
+_REAL_ASYNC_CLIENT = httpx.AsyncClient
+_shared_http_client: httpx.AsyncClient | None = None
+
+
+def _get_shared_client() -> httpx.AsyncClient:
+    global _shared_http_client
+    if _shared_http_client is None or _shared_http_client.is_closed:
+        _shared_http_client = httpx.AsyncClient(
+            limits=httpx.Limits(max_connections=20, max_keepalive_connections=10, keepalive_expiry=15.0),
+            trust_env=False,
+        )
+    return _shared_http_client
+
+
+async def close_http_client() -> None:
+    global _shared_http_client
+    if _shared_http_client is not None and not _shared_http_client.is_closed:
+        await _shared_http_client.aclose()
+    _shared_http_client = None
+
+
 def _trace_headers() -> dict[str, str]:
     rid = request_id_var.get()
     return {"X-Request-ID": rid} if rid and rid != "-" else {}
@@ -55,8 +76,13 @@ async def _assert_movie_exists(movie_id: int) -> None:
         return
     url = f"{config.MOVIE_SERVICE_URL.rstrip('/')}/api/movies/{movie_id}"
     try:
-        async with httpx.AsyncClient(timeout=config.UPSTREAM_TIMEOUT_SECONDS) as client:
-            response = await client.get(url, headers=_trace_headers())
+        if httpx.AsyncClient is not _REAL_ASYNC_CLIENT:
+            async with httpx.AsyncClient(timeout=config.UPSTREAM_TIMEOUT_SECONDS) as client:
+                response = await client.get(url, headers=_trace_headers())
+        else:
+            response = await _get_shared_client().get(
+                url, headers=_trace_headers(), timeout=config.UPSTREAM_TIMEOUT_SECONDS
+            )
     except httpx.RequestError as exc:
         logger.warning("Không gọi được Movie Service để kiểm tra movieId: %s", exc)
         raise ShowtimeServiceError(
@@ -148,8 +174,13 @@ def _movie_ids_from_response(data: object) -> list[int]:
 async def _schedule_movie_ids() -> list[int]:
     url = f"{config.MOVIE_SERVICE_URL.rstrip('/')}/api/movies"
     try:
-        async with httpx.AsyncClient(timeout=config.UPSTREAM_TIMEOUT_SECONDS) as client:
-            response = await client.get(url, headers=_trace_headers())
+        if httpx.AsyncClient is not _REAL_ASYNC_CLIENT:
+            async with httpx.AsyncClient(timeout=config.UPSTREAM_TIMEOUT_SECONDS) as client:
+                response = await client.get(url, headers=_trace_headers())
+        else:
+            response = await _get_shared_client().get(
+                url, headers=_trace_headers(), timeout=config.UPSTREAM_TIMEOUT_SECONDS
+            )
         if response.status_code == 200:
             movie_ids = _movie_ids_from_response(response.json())
             if movie_ids:

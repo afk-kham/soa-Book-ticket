@@ -1,4 +1,5 @@
 """FastAPI application for the Showtime Service."""
+from contextlib import asynccontextmanager
 import logging
 
 from fastapi import FastAPI, Request
@@ -10,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.router import api_router
 from app.core import config
 from app.core.request_id import RequestIdMiddleware
+from app.services import close_http_client
 
 
 logger = logging.getLogger("showtime-service")
@@ -25,9 +27,18 @@ class NoContentPreflightCORSMiddleware(CORSMiddleware):
         return response
 
 
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    try:
+        yield
+    finally:
+        await close_http_client()
+
+
 app = FastAPI(
     title="Showtime Service",
     version="1.0.0",
+    lifespan=_lifespan,
 )
 app.add_middleware(
     NoContentPreflightCORSMiddleware,
