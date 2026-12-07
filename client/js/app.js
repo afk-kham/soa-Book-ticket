@@ -1613,7 +1613,8 @@
     return /^[0-9]{6}$/.test(v) ? v : "";
   }
 
-  function bindOtp(bookingId, username, tokenOverride, onChange, onSent) {
+  function bindOtp(bookingId, username, tokenOverride, onChange, onSent, opts) {
+    opts = opts || {};
     var btn = $("#sendOtp"), msg = $("#otp-msg"), digits = $$("#otpDigits .otp-digit"), left = 0, sent = false;
     if (!btn) return;
     function notifyChange() {
@@ -1694,6 +1695,9 @@
     every(function () { if (left > 0) { left--; paint(); } }, 1000);
     paint();
     notifyChange();
+    if (opts.autoSend) {
+      setTimeout(function () { if (btn && !btn.disabled) btn.click(); }, 120);
+    }
   }
 
   function isPublicQrUrlValid(url) {
@@ -1738,27 +1742,37 @@
     var settled = false;
 
     var selectedMethod = "BANK_TRANSFER";
+    var requireOtpInline = window.OTP_REQUIRED !== false;
+    var inlineConfirmHtml =
+      '<div class="mt-3 pt-3 border-top border-secondary-subtle">' +
+        '<div class="fw-semibold mb-2"><i class="bi bi-envelope-check text-warning me-2"></i>Xác nhận thanh toán ngay tại đây</div>' +
+        (requireOtpInline ? '<div id="payOtpWrap">' + otpHtml() + '</div>' : '') +
+        '<div id="payInlineErr" class="mt-2"></div>' +
+        '<button type="button" class="btn btn-primary btn-lg w-100 fw-bold mt-3" id="btnPayInline"' + (requireOtpInline ? ' disabled' : '') + '>' +
+          '<i class="bi bi-check2-circle me-2"></i>Xác nhận đã thanh toán &amp; Nhận vé' +
+        '</button>' +
+      '</div>';
+
     var qrBlockHtml = qrValid
-      ? '<div class="d-flex flex-column flex-md-row gap-4 align-items-center">' +
+      ? '<div class="d-flex flex-column flex-md-row gap-4 align-items-center mb-3">' +
         '<div class="text-center">' +
         '<div class="pay-qr-frame mx-auto">' + QR.svg(confirmFullUrl, { label: "Quét mã để thanh toán" }) + "</div>" +
-        '<div class="small text-secondary mt-2">Quét mã bằng camera điện thoại</div>' +
+        '<div class="small text-secondary mt-2">Quét mã bằng điện thoại</div>' +
         "</div>" +
         '<div class="flex-grow-1">' +
         '<ol class="howto small text-secondary ps-3 mb-3">' +
-        '<li class="mb-2"><b>Mở camera điện thoại</b> và quét mã QR bên cạnh (hoặc bấm nút thanh toán trực tiếp bên dưới).</li>' +
-        '<li class="mb-2"><b>Nhập mã xác nhận (OTP)</b> gửi tới email của bạn.</li>' +
-        '<li class="mb-0">Bấm <b>Tôi đã thanh toán</b> để nhận vé điện tử ngay lập tức.</li>' +
+        '<li class="mb-2"><b>Quét QR bằng điện thoại</b> hoặc xác nhận OTP ngay bên dưới trên thiết bị này.</li>' +
+        '<li class="mb-2"><b>Nhập mã xác nhận 6 số</b> được gửi về email tài khoản.</li>' +
+        '<li class="mb-0">Hệ thống tự động xuất vé điện tử ngay sau khi xác nhận.</li>' +
         "</ol>" +
-        '<div class="pay-waiting-pill mb-3" id="payWaitStatus" aria-live="polite">' +
+        '<div class="pay-waiting-pill" id="payWaitStatus" aria-live="polite">' +
         '<span class="spinner-border spinner-border-sm text-warning flex-shrink-0" role="status" aria-hidden="true"></span>' +
         '<span id="payWaitText">Đang chờ xác nhận thanh toán…</span>' +
         "</div>" +
-        '<a href="' + esc(confirmPath) + '" class="btn btn-primary btn-lg w-100 fw-bold"><i class="bi bi-check2-circle me-2"></i>Thanh toán ngay trên thiết bị này</a>' +
         "</div>" +
-        "</div>"
-      : '<div class="alert alert-info mb-3"><i class="bi bi-info-circle me-2"></i>Bấm nút bên dưới để nhập mã OTP email và xác nhận thanh toán trực tiếp trên thiết bị này.</div>' +
-        '<a href="' + esc(confirmPath) + '" class="btn btn-primary btn-lg w-100 fw-bold"><i class="bi bi-check2-circle me-2"></i>Thanh toán ngay trên thiết bị này</a>';
+        "</div>" + inlineConfirmHtml
+      : '<div class="alert alert-info py-2 px-3 small mb-2"><i class="bi bi-info-circle me-2"></i>Nhập mã xác nhận (OTP) gửi tới email tài khoản để hoàn tất thanh toán ngay trên màn hình này.</div>' +
+        inlineConfirmHtml;
 
     var vnpayBlockHtml =
       '<div class="p-3 rounded border border-secondary-subtle mb-3">' +
@@ -1835,6 +1849,67 @@
     });
     var firstPick = $(".method-pick.active");
     if (firstPick) firstPick.classList.add("border-warning");
+
+    // F2: Gộp xác nhận OTP trực tiếp trên #/pay (không cần chuyển trang thứ 2 trên cùng thiết bị)
+    var inlinePayBtn = $("#btnPayInline");
+    if (requireOtpInline) {
+      bindOtp(id, b.username, undefined, function (val) {
+        if (inlinePayBtn) inlinePayBtn.disabled = !val;
+      }, null, { autoSend: true });
+    }
+    if (inlinePayBtn) {
+      var inlineBusy = false;
+      inlinePayBtn.onclick = async function () {
+        if (inlineBusy || settled) return;
+        var otpCode = otpValue();
+        var errBox = $("#payInlineErr");
+        if (requireOtpInline && !otpCode) {
+          if (errBox) errBox.innerHTML = '<div class="alert alert-warning py-2 small mb-0">Vui lòng nhập đủ 6 chữ số mã xác nhận từ email.</div>';
+          return;
+        }
+        inlineBusy = true;
+        inlinePayBtn.disabled = true;
+        var origHtml = inlinePayBtn.innerHTML;
+        inlinePayBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Đang xác nhận thanh toán...';
+        if (errBox) errBox.innerHTML = "";
+        try {
+          var payload = { username: b.username, paymentMethod: "BANK_TRANSFER" };
+          if (otpCode) payload.otp = otpCode;
+          var res = await call("booking", "POST", "/api/booking/" + encodeURIComponent(id) + "/pay", payload);
+          if (res.status === "PAID") {
+            settled = true;
+            clearPollTimer();
+            sessionStorage.setItem("soa.paid." + id, JSON.stringify({
+              method: "BANK_TRANSFER",
+              transactionId: res.payment && res.payment.transactionId,
+              notification: res.notification
+            }));
+            toast("Thanh toán thành công");
+            location.hash = "#/ticket/" + id + "/new";
+            return;
+          }
+          if (errBox) errBox.innerHTML = '<div class="alert alert-warning py-2 small mb-0">Giao dịch chưa hoàn tất. Vui lòng thử lại.</div>';
+        } catch (ex) {
+          if (ex.code === "ALREADY_PAID") {
+            settled = true;
+            clearPollTimer();
+            location.hash = "#/ticket/" + id;
+            return;
+          }
+          if (ex.code === "BOOKING_CANCELLED") {
+            settled = true;
+            clearPollTimer();
+            leave();
+            expired(o);
+            return;
+          }
+          if (errBox) errBox.innerHTML = '<div class="alert alert-danger py-2 small mb-0">⚠ ' + esc(ex.message) + "</div>";
+        }
+        inlineBusy = false;
+        inlinePayBtn.innerHTML = origHtml;
+        inlinePayBtn.disabled = requireOtpInline ? !otpValue() : false;
+      };
+    }
 
     var vnpayBtn = $("#btnVnpayGo");
     if (vnpayBtn) {
@@ -2150,7 +2225,7 @@
         if (val) renderStepper(2);
       }, function () {
         renderStepper(1);
-      });
+      }, { autoSend: true });
     }
     if (requireOtp) wireOtp();
 
