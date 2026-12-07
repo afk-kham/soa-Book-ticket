@@ -54,7 +54,14 @@ def test_payment_receives_server_side_amount_not_client_price(client, upstreams,
 def test_notification_gets_only_fields_it_accepts(client, upstreams, order):
     client.post("/api/booking", json=order())
     sent = json.loads(upstreams.service_calls("notification")[0].content)
-    assert sent == {"username": "user1", "bookingId": 1, "channel": "EMAIL"}  # Notification từ chối trường lạ
+    allowed = {
+        "username", "bookingId", "channel", "email",
+        "movieTitle", "cinema", "room", "showTime", "seats",
+        "totalPrice", "paymentMethod", "transactionId",
+    }
+    assert set(sent.keys()) <= allowed  # Notification từ chối trường lạ
+    assert sent["username"] == "user1" and sent["bookingId"] == 1 and sent["channel"] == "EMAIL"
+    assert sent["movieTitle"] == "Phim" and sent["totalPrice"] == 180000 and sent["seats"] == ["A1", "A2"]
 
 
 def test_username_with_special_characters_is_escaped_in_query(client, upstreams, order):

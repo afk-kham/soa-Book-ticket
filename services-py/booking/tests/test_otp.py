@@ -150,7 +150,8 @@ def test_notification_email_included_in_confirmation(client, upstreams, order):
     upstreams.emails["user1"] = "user1@cinema.local"
     client.post("/api/booking", json=order())
     sent = json.loads(upstreams.service_calls("notification")[0].content)
-    assert sent == {"username": "user1", "bookingId": 1, "channel": "EMAIL", "email": "user1@cinema.local"}
+    assert sent["username"] == "user1" and sent["bookingId"] == 1 and sent["channel"] == "EMAIL"
+    assert sent["email"] == "user1@cinema.local" and sent["movieTitle"] == "Phim" and sent["totalPrice"] == 180000
 
 
 def test_confirmation_after_pay_looks_up_email(client, upstreams, order):

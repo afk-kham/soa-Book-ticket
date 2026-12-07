@@ -102,7 +102,10 @@ class BookingService:
             state, outcome, paid_amount, _ = await self._reconcile_status(booking, "BANK_TRANSFER", None)
             if state == RECONCILE_COVERED:
                 if self._settle_if_covered(booking, outcome, paid_amount=paid_amount):
-                    await self._notify(booking.username, booking.id)
+                    await self._notify(
+                        booking.username, booking.id, booking=booking,
+                        payment_method=outcome.method, transaction_id=outcome.transaction_id,
+                    )
             elif state == RECONCILE_UNPAID:
                 if self._repo.try_cancel_pending(booking.id, now_str):
                     cancelled += 1
@@ -168,7 +171,10 @@ class BookingService:
 
         # 4) Thông báo (best-effort): Notification lỗi KHÔNG làm hỏng đơn đã PAID
         notification = (
-            await self._notify(canonical_username, pending.id, user.get("email"))
+            await self._notify(
+                canonical_username, pending.id, user.get("email"), booking=pending,
+                payment_method=payment.method, transaction_id=payment.transaction_id,
+            )
             if final_status == PAID
             else NOTIFICATION_SKIPPED
         )
@@ -311,7 +317,10 @@ class BookingService:
             if state == RECONCILE_COVERED and outcome is not None:
                 notification = NOTIFICATION_SKIPPED
                 if self._settle_if_covered(booking, outcome, snap_total, snap_seats, paid_amount=paid_amount):
-                    notification = await self._notify(booking.username, booking_id)
+                    notification = await self._notify(
+                        booking.username, booking_id, booking=booking,
+                        payment_method=outcome.method, transaction_id=outcome.transaction_id,
+                    )
                 return BookingResult(self._find(booking_id), outcome, notification)
             if state == RECONCILE_UNKNOWN:
                 if unknown_code == "PAYMENT_SERVICE_ERROR":
@@ -329,7 +338,10 @@ class BookingService:
             if payment.status == PAYMENT_PAID and self._settle_paid(
                 booking, snap_total, snap_seats, paid_amount=paid_amt, tx_id=payment.transaction_id
             ):
-                notification = await self._notify(booking.username, booking_id)
+                notification = await self._notify(
+                    booking.username, booking_id, booking=booking,
+                    payment_method=payment.method, transaction_id=payment.transaction_id,
+                )
             return BookingResult(self._find(booking_id), payment, notification)
         finally:
             self._repo.release_pay_lock(booking_id)
@@ -441,7 +453,10 @@ class BookingService:
         state, outcome, paid_amount, _ = await self._reconcile_status(booking, "BANK_TRANSFER", None)
         if state == RECONCILE_COVERED:
             if self._settle_if_covered(booking, outcome, paid_amount=paid_amount):
-                await self._notify(booking.username, booking_id)
+                await self._notify(
+                    booking.username, booking_id, booking=booking,
+                    payment_method=outcome.method, transaction_id=outcome.transaction_id,
+                )
             raise BookingError(
                 "PAID_NOT_CANCELLABLE", "Vé đã được xác nhận thanh toán, không thể hủy trực tuyến"
             )
@@ -634,10 +649,36 @@ class BookingService:
     def list_orphan_payments(self) -> list[dict]:
         return self._repo.list_orphan_payments()
 
-    async def _notify(self, username: str, booking_id: int, email: object = _LOOKUP) -> str:
+    async def _notify(
+        self,
+        username: str,
+        booking_id: int,
+        email: object = _LOOKUP,
+        booking: Booking | None = None,
+        payment_method: str | None = None,
+        transaction_id: str | None = None,
+    ) -> str:
         """Gửi thông báo xác nhận (best-effort) -> SENT | FAILED."""
         headers = {"X-Internal-Key": config.INTERNAL_KEY} if config.INTERNAL_KEY else None
-        payload = {"username": username, "bookingId": booking_id, "channel": "EMAIL"}
+        payload: dict[str, object] = {"username": username, "bookingId": booking_id, "channel": "EMAIL"}
+        snap = booking or self._repo.get(booking_id)
+        if snap is not None:
+            if snap.movie_title:
+                payload["movieTitle"] = snap.movie_title
+            if snap.cinema:
+                payload["cinema"] = snap.cinema
+            if snap.room:
+                payload["room"] = snap.room
+            if snap.show_time:
+                payload["showTime"] = snap.show_time
+            if snap.seats:
+                payload["seats"] = list(snap.seats)
+            if snap.total_price is not None:
+                payload["totalPrice"] = int(snap.total_price)
+        if payment_method:
+            payload["paymentMethod"] = payment_method
+        if transaction_id:
+            payload["transactionId"] = transaction_id
         if email is _LOOKUP:  # đơn trả sau: chưa có email trong tay thì tra User Service
             try:
                 email = (await self._ensure_user_exists(username)).get("email")

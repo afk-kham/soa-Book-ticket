@@ -17,6 +17,14 @@ class NotifyRequest(_Request):
     booking_id: StrictInt = Field(0, alias="bookingId")
     channel: StrictStr = ""
     email: StrictStr | None = None  # tùy chọn: có SMTP thì gửi email thật tới địa chỉ này
+    movie_title: StrictStr | None = Field(None, alias="movieTitle")
+    cinema: StrictStr | None = None
+    room: StrictStr | None = None
+    show_time: StrictStr | None = Field(None, alias="showTime")
+    seats: list[StrictStr] | None = None
+    total_price: StrictInt | None = Field(None, alias="totalPrice")
+    payment_method: StrictStr | None = Field(None, alias="paymentMethod")
+    transaction_id: StrictStr | None = Field(None, alias="transactionId")
 
 
 class OtpNotifyRequest(_Request):

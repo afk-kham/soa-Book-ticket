@@ -156,3 +156,42 @@ def test_starttls_and_login_used(client, smtp, monkeypatch):
     monkeypatch.setattr(FakeSMTP, "__init__", spy)
     client.post("/api/notify/otp", json=otp_body())
     assert seen["inst"].tls is True and seen["inst"].creds == ("bot@test", "pw")
+
+
+def test_confirmation_email_includes_formal_html_and_ticket_details(client, smtp):
+    r = client.post(
+        "/api/notify",
+        json={
+            "username": "user1",
+            "bookingId": 1052,
+            "channel": "EMAIL",
+            "email": "user1@cinema.local",
+            "movieTitle": "Doraemon <2026>",
+            "cinema": "Lotte Cinema Cantavil",
+            "room": "P1",
+            "showTime": "2026-12-07 20:30:00",
+            "seats": ["B7", "B8"],
+            "totalPrice": 170000,
+            "paymentMethod": "BANK_TRANSFER",
+            "transactionId": "TXN-1052",
+        },
+    )
+    assert r.status_code == 200 and r.json()["data"]["deliveryStatus"] == "SENT"
+    mail = smtp.sent[0]
+    plain = mail.get_body(preferencelist=("plain",)).get_content()
+    html_part = mail.get_body(preferencelist=("html",)).get_content()
+    assert "Kính chào Quý khách user1" in plain
+    assert "20:30 · 07/12/2026" in plain
+    assert "B7, B8" in plain and "170.000 đ" in plain and "QR chuyển khoản" in plain
+    assert "SOA " in html_part and "ĐẶT VÉ THÀNH CÔNG" in html_part
+    assert "Doraemon &lt;2026&gt;" in html_part and "170.000 đ" in html_part and "TXN-1052" in html_part
+
+
+def test_confirmation_email_minimal_payload_has_formal_html(client, smtp):
+    r = client.post("/api/notify", json={"username": "user1", "bookingId": 5, "channel": "EMAIL", "email": "a@b.vn"})
+    assert r.status_code == 200
+    mail = smtp.sent[0]
+    plain = mail.get_body(preferencelist=("plain",)).get_content()
+    html_part = mail.get_body(preferencelist=("html",)).get_content()
+    assert "Kính chào Quý khách user1" in plain and "hotro@soacinema.vn" in plain
+    assert "Kính chào Quý khách <strong>user1</strong>" in html_part and "Phòng" not in html_part
