@@ -53,3 +53,24 @@ def test_user_rbac_matrix(seeded_client, monkeypatch):
     assert seeded_client.delete("/api/users/3").status_code == 401
     assert seeded_client.delete("/api/users/3", headers=user1_hdr).status_code == 403
     assert seeded_client.delete("/api/users/3", headers=admin_hdr).status_code == 200
+
+
+def test_production_fail_closed(monkeypatch):
+    import pytest
+    from app.entities import UserAccount
+    from app.services.user_service import UserService
+
+    monkeypatch.setattr(config, "APP_ENV", "production")
+    monkeypatch.setattr(config, "JWT_SECRET", "short")
+    monkeypatch.setattr(config, "INTERNAL_KEY", "")
+    with pytest.raises(RuntimeError):
+        config.validate_production_config()
+    with pytest.raises(RuntimeError):
+        UserService._issue_token(UserAccount(id=2, username="user1", password_hash="h", email=None, role="USER"))
+
+    monkeypatch.setattr(config, "JWT_SECRET", "a" * 32)
+    with pytest.raises(RuntimeError):
+        config.validate_production_config()
+
+    monkeypatch.setattr(config, "INTERNAL_KEY", "secret-key")
+    config.validate_production_config()

@@ -140,9 +140,11 @@ class UserService:
 
     @staticmethod
     def _issue_token(account: UserAccount) -> str:
-        """JWT HS256 (sub, userId, role, iat, exp +2 giờ) khi JWT_SECRET >= 32 byte; chưa cấu hình thì token demo."""
+        """JWT HS256 (sub, userId, role, iat, exp +2 giờ) khi JWT_SECRET >= 32 byte; production fail-closed."""
         secret = config.JWT_SECRET
         if len(secret.encode("utf-8")) < MIN_SECRET_BYTES:
+            if getattr(config, "APP_ENV", "development") == "production":
+                raise RuntimeError("APP_ENV=production không cho phép dùng demo-token")
             return f"{DEMO_TOKEN_PREFIX}{account.username}"
         now = int(time.time())
         claims = {"sub": account.username, "userId": account.id, "role": account.role, "iat": now, "exp": now + JWT_TTL_SECONDS}

@@ -16,3 +16,12 @@ JWT_SECRET = os.environ.get("JWT_SECRET", "")
 APP_ENV = os.environ.get("APP_ENV", "development").strip().lower()
 JWT_REQUIRED = os.environ.get("JWT_REQUIRED", "true" if APP_ENV == "production" else "false").strip().lower() in ("1", "true", "yes")
 INTERNAL_KEY = os.environ.get("INTERNAL_KEY", "")
+CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "*").strip()
+
+
+def validate_production_config() -> None:
+    if APP_ENV == "production":
+        if len(JWT_SECRET.encode("utf-8")) < 32:
+            raise RuntimeError("APP_ENV=production yêu cầu JWT_SECRET tối thiểu 32 byte")
+        if not INTERNAL_KEY:
+            raise RuntimeError("APP_ENV=production yêu cầu INTERNAL_KEY không được rỗng")

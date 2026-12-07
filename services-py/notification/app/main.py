@@ -6,6 +6,7 @@ Tạo bảng (bước tường minh, không tự chạy khi khởi động):  py
 Theo D-07: CORS tự viết (OPTIONS -> 204, Allow-Origin *) và mọi lỗi (400/404/405/413/500) trả envelope
 {"status":"error","code","message"}; không lộ chi tiết lỗi nội bộ.
 """
+from contextlib import asynccontextmanager
 import logging
 
 from fastapi import FastAPI, Request, Response
@@ -26,7 +27,13 @@ CORS_HEADERS = {
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
 }
 
-app = FastAPI(title="Notification Service", version="1.0.0")  # Swagger UI: /docs
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    config.validate_production_config()
+    yield
+
+
+app = FastAPI(title="Notification Service", version="1.0.0", lifespan=_lifespan)  # Swagger UI: /docs
 app.router.redirect_slashes = False  # "/api/notify/" phải là 404, không chuyển hướng 307
 
 

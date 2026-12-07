@@ -1,4 +1,6 @@
 """Entry point FastAPI của Payment Service (cổng 5005)."""
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
@@ -12,12 +14,19 @@ from app.core.request_id import RequestIdMiddleware
 
 MAX_BODY_BYTES = 1024 * 1024
 
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    config.validate_production_config()
+    yield
+
+
 app = FastAPI(
     title="Payment Service",
     version="0.1.0",
     docs_url="/docs",  # Swagger UI
     redoc_url=None,
     openapi_url="/openapi.json",
+    lifespan=_lifespan,
 )
 
 app.add_middleware(

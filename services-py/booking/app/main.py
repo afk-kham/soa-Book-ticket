@@ -45,6 +45,7 @@ async def _sweep_expired_holds() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    config.validate_production_config()
     migrate_if_exists()
     sweeper = asyncio.create_task(_sweep_expired_holds())
     yield

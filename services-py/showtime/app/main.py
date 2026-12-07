@@ -30,6 +30,7 @@ class NoContentPreflightCORSMiddleware(CORSMiddleware):
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
+    config.validate_production_config()
     try:
         yield
     finally:

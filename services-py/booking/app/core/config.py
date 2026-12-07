@@ -51,10 +51,20 @@ NOTIFICATION_TIMEOUT_SECONDS = _positive_int("NOTIFICATION_TIMEOUT_SECONDS", 3)
 HOLD_MINUTES = int(os.environ.get("HOLD_MINUTES", "10"))
 # Cùng múi giờ với Showtime: giờ chiếu và hạn giữ ghế phải so trên một đồng hồ (container chạy UTC)
 APP_TIMEZONE = os.environ.get("APP_TIMEZONE", "Asia/Ho_Chi_Minh")
+APP_ENV = os.environ.get("APP_ENV", "development").strip().lower()
 JWT_SECRET = os.environ.get("JWT_SECRET", "")
-# Công tắc xác thực cuối kỳ (D-18): tắt thì danh tính lấy từ body như baseline
-JWT_REQUIRED = os.environ.get("JWT_REQUIRED", "false").strip().lower() == "true"
+# Công tắc xác thực cuối kỳ (D-18): mặc định true khi APP_ENV=production
+JWT_REQUIRED = os.environ.get("JWT_REQUIRED", "true" if APP_ENV == "production" else "false").strip().lower() in ("1", "true", "yes")
 INTERNAL_KEY = os.environ.get("INTERNAL_KEY", "")
+CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "*").strip()
+
+
+def validate_production_config() -> None:
+    if APP_ENV == "production":
+        if len(JWT_SECRET.encode("utf-8")) < 32:
+            raise RuntimeError("APP_ENV=production yêu cầu JWT_SECRET tối thiểu 32 byte")
+        if not INTERNAL_KEY:
+            raise RuntimeError("APP_ENV=production yêu cầu INTERNAL_KEY không được rỗng")
 
 # OTP xác nhận thanh toán: bật thì /pay bắt buộc có `otp` và không cho đặt-và-trả-ngay (payNow).
 OTP_REQUIRED = os.environ.get("OTP_REQUIRED", "false").strip().lower() in ("1", "true", "yes")

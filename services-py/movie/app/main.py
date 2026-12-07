@@ -22,7 +22,8 @@ from app.db import init_schema
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Vòng đời của Movie Service: Tự động khởi tạo schema khi app bắt đầu chạy."""
+    """Vòng đời của Movie Service: kiểm tra cấu hình production và khởi tạo schema."""
+    config.validate_production_config()
     init_schema()
     yield
 

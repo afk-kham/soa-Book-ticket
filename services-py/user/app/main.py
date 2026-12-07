@@ -18,6 +18,7 @@ from app.db import init_schema
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    config.validate_production_config()
     init_schema()
     yield
 
