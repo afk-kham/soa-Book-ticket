@@ -1,38 +1,32 @@
-# DATABASE_CONTRACT — Mỗi service một CSDL riêng
+# DATABASE_CONTRACT — Mỗi service một CSDL SQLite riêng (WAL Mode)
 
-**Nguyên tắc vàng:** CSDL thuộc về đúng **một** service. Không service nào được kết nối vào CSDL của service khác,
-không dùng khóa ngoại (FOREIGN KEY) giữa các CSDL. Muốn dữ liệu của service khác → **gọi API của họ**.
+**Nguyên tắc vàng:** CSDL thuộc về đúng **một** service (Database-per-Service). Không service nào được đọc/ghi trực tiếp file `.db` của service khác, không dùng khóa ngoại (`FOREIGN KEY`) xuyên service. Cần dữ liệu của service khác → **gọi HTTP API**.
 
-| Service | CSDL | Công nghệ | Bảng / collection | Người sở hữu |
+| Service | File SQLite (trong volume riêng) | Chế độ | Các bảng chính | Người sở hữu |
 |---|---|---|---|---|
-| Movie | `movie_db` | MySQL | `movies` | TV1 |
-| Showtime | `showtime_db` | MySQL | `showtimes` | TV2 |
-| User | `user_db` | MySQL | `users` | TV3 |
-| Booking | `booking_db` | MySQL | `bookings` | TV4 |
-| Payment | `payment_db` | MongoDB | `transactions` | TV5 |
-| Notification | `notification_db` | MySQL | `notification_logs` | TV6 |
+| Movie | `movie.db` | SQLite WAL (`busy_timeout=5000`) | `movies` | TV1 |
+| Showtime | `showtime.db` | SQLite WAL (`busy_timeout=5000`) | `showtimes` | TV2 |
+| User | `user.db` | SQLite WAL (`busy_timeout=5000`) | `users`, `admin_2fa_challenges` | TV3 |
+| Booking | `booking.db` | SQLite WAL (`busy_timeout=5000`) | `bookings`, `booking_idempotency_keys`, `orphan_payments` | TV4 |
+| Payment | `payment.db` | SQLite WAL (`busy_timeout=5000`) | `transactions`, `idempotency_keys`, `payment_otps`, `vnpay_orders` | TV5 |
+| Notification | `notification.db` | SQLite WAL (`busy_timeout=5000`) | `notification_logs` | TV6 |
 
-> Tên CSDL cố định như trên. **Không** dùng tên khác (ví dụ `cinema_db`).
+> Mỗi container chạy đúng **1 tiến trình Uvicorn** và gắn 1 Docker volume riêng (`movie-data`, `showtime-data`, `user-data`, `booking-data`, `payment-data`, `notification-data`). Không mount chéo volume.
 
 ## Tham chiếu logic (không phải khóa ngoại)
-- `showtimes.movie_id` → id của phim trong Movie Service. Showtime kiểm tra bằng `GET /api/movies/{id}`.
-- `bookings.movie_id`, `bookings.showtime_id`, `bookings.username` → Movie / Showtime / User. Booking kiểm tra bằng API trước khi lưu.
-- `transactions.bookingId` và `notification_logs.booking_id` → `bookings.id`. Hai service này chỉ **lưu** mã đơn, không đọc `booking_db`.
+- `showtimes.movie_id` → id của phim trong Movie Service. Showtime xác thực bằng `GET /api/movies/{id}`.
+- `bookings.movie_id`, `bookings.showtime_id`, `bookings.username` → Movie / Showtime / User. Booking xác thực song song bằng HTTP API (`asyncio.gather`) trước khi giữ ghế.
+- `transactions.booking_id` và `notification_logs.booking_id` → `bookings.id`. Hai service này chỉ lưu mã đơn, không đọc `booking.db`.
 
-## Schema & dữ liệu mẫu
-Thư mục `database/<service>/` chứa `schema.sql` (tạo CSDL + bảng) và `seed.sql` (dữ liệu mẫu chung).
-- Chạy theo thứ tự: `schema.sql` rồi `seed.sql`. Chạy lại nhiều lần an toàn (seed xóa và nạp lại).
-- **Không đổi id và giá trị** các dòng seed có sẵn — bộ test tích hợp và tài liệu của cả nhóm dựa vào chúng.
-  Muốn thêm dữ liệu mẫu: thêm dòng **mới** với id lớn hơn.
-- Luôn nạp bằng UTF-8: `mysql --default-character-set=utf8mb4 < file.sql` (file seed đã có `SET NAMES utf8mb4`).
-- `database/booking/booking_db.sqlserver.sql`: bản SQL Server của kế hoạch ban đầu — **không dùng** với code Booking hiện tại (MySQL).
-- Payment (MongoDB): `database/payment/seed.js` → `mongosh database/payment/seed.js`.
+## Khởi tạo schema & dữ liệu mẫu
+- Mỗi service khởi tạo schema idempotent qua `python -m app.db.init_db [--seed]` (`CREATE TABLE IF NOT EXISTS`, `INSERT OR IGNORE`).
+- Tài khoản mẫu (chỉ lưu băm BCrypt trong `password_hash`, không bao giờ trả mật khẩu ra API):
+  - `admin / Admin@123` (role `ADMIN`, bắt buộc đăng nhập qua `/api/admin/login` + OTP email)
+  - `user1 / User@123`, `user2 / User@123` (role `USER`)
 
-## Trạng thái & ràng buộc dùng chung
-- Booking: `status ∈ PENDING | PAID | CANCELLED`; `seats` lưu dạng `"A1,A2"`; `total_price` số nguyên VND.
-- Payment: `status ∈ PAID | FAILED`.
-- Ghế bị coi là đã giữ khi đơn ở `PENDING` hoặc `PAID`; đơn `CANCELLED` nhả ghế.
-- Mật khẩu: chỉ lưu băm BCrypt (`password_hash`). Tài khoản mẫu: `admin / Admin@123`, `user1 / User@123`, `user2 / User@123`.
-
-## Tài khoản MySQL
-Dev: dùng `root` hoặc tạo user riêng, đặt trong `.env` của **từng service** (không commit). Không dùng chung một file `.env` cho cả nhóm.
+## Ràng buộc nghiệp vụ & an toàn giao dịch
+- **Booking**: `status ∈ PENDING | PAID | CANCELLED`; `seats` lưu dạng `"A1,A2"`; `total_price` số nguyên VND. Giữ ghế dùng `BEGIN IMMEDIATE` đảm bảo 60+ request tranh chấp cùng 1 ghế chỉ có đúng 1 đơn thắng (`201`), còn lại `409 SEAT_TAKEN`.
+- **Payment**: `status ∈ PAID | FAILED`; `Idempotency-Key` chống trừ tiền kép; `vnpay_orders` đối soát fail-closed theo `txn_ref` 3 phần `{booking_id}_{ts}_{hex6}`.
+- **Audit đối soát**: Đơn `CANCELLED` nhưng phát hiện giao dịch `PAID` ở Payment sẽ được ghi vào bảng `orphan_payments` (và xuất chỉ số `orphan_payment_total` tại `/metrics`).
+- **Múi giờ**: Mọi nghiệp vụ suất chiếu, giữ ghế, hiển thị Client/Admin chuẩn hóa theo `Asia/Ho_Chi_Minh` (`+07:00`).
+- **Sao lưu**: Dùng `scripts/backup-sqlite.ps1` hoặc `scripts/backup-sqlite.sh` (`sqlite3 .backup` an toàn cho WAL, không copy thô file `.db` khi đang ghi).

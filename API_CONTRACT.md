@@ -9,11 +9,11 @@
 |---|---|
 | Định dạng | JSON UTF-8, `Content-Type: application/json; charset=utf-8` |
 | Tên trường JSON | **camelCase** (`movieId`, `createdAt`). Cột DB vẫn là snake_case — service tự chuyển. |
-| Thời gian | Chuỗi `"YYYY-MM-DD HH:MM:SS"` (Movie, Showtime, Booking). Payment/Notification trả ISO-8601 UTC (`2026-10-01T10:01:00Z`). Client hiển thị bằng cách cắt chuỗi. |
+| Thời gian | Chuỗi `"YYYY-MM-DD HH:MM:SS"` theo `Asia/Ho_Chi_Minh` (Showtime, Booking). Payment/Notification trả ISO-8601 UTC (`2026-10-01T10:01:00Z`). Client/Admin chuẩn hóa và định dạng bằng `Intl.DateTimeFormat(..., { timeZone: "Asia/Ho_Chi_Minh" })`. |
 | Tiền | Số nguyên VND (`90000`), không dùng số thực. |
-| CORS | Mọi response: `Access-Control-Allow-Origin: *`, `Allow-Headers: Content-Type, Authorization`. `OPTIONS` → **204**. |
-| Cổng | Movie 5001 · Showtime 5002 · User 5003 · Booking 5004 · Payment 5005 · Notification 5006 · Client 8080 · Admin 8081 |
-| Biến môi trường | `PORT`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` (Payment: `MONGO_URI`, `MONGO_DB`). Không hard-code. |
+| CORS | Whitelist theo biến môi trường `CORS_ORIGINS` (mặc định dev cho phép `localhost:8000/8080/8081`). `OPTIONS` → **204**. |
+| Cổng | Movie 5001 · Showtime 5002 · User 5003 · Booking 5004 · Payment 5005 · Notification 5006 · Gateway 8000 · Client 8080 · Admin 8081 |
+| Biến môi trường | `PORT`, `DB_PATH`, `APP_ENV`, `APP_TIMEZONE`, `JWT_REQUIRED`, `JWT_SECRET`, `INTERNAL_KEY`, `CORS_ORIGINS`. Không hard-code. |
 
 ### Envelope thành công
 ```json
@@ -142,4 +142,13 @@ Mọi đơn (kể cả `GET`) có thêm `expiresAt` (hạn giữ ghế của đ�
 | DELETE | `/api/notify/logs/{id}` | Xóa một bản ghi nhật ký thông báo theo ID |
 
 ## 8. Thay đổi hợp đồng
+## 8. Bảo mật RBAC, Vận hành & Các endpoint mở rộng
+- **RBAC toàn hệ thống (khi `JWT_REQUIRED=true`)**:
+  - `Movie` / `Showtime`: `GET` công khai; `POST/PUT/DELETE` chỉ `ADMIN`.
+  - `User`: `POST /api/register`, `POST /api/login` (chặn `ADMIN` trả `403`), `POST /api/admin/login`, `POST /api/admin/login/verify`, `POST /api/password-reset/request`, `POST /api/password-reset/confirm` công khai; `GET/PUT /api/users/{id}` cho chính chủ hoặc `ADMIN`; `GET /api/users`, `POST /api/users`, `DELETE /api/users/{id}` chỉ `ADMIN` (hoặc `X-Internal-Key` nội bộ).
+  - `Booking`: `GET /api/booking/seats` & `GET /api/booking/availability` công khai; `POST /api/booking` (hỗ trợ header `Idempotency-Key`), `POST /api/booking/{id}/otp`, `POST /api/booking/{id}/pay`, `POST /api/booking/{id}/vnpay`, `POST /api/booking/{id}/cancel` cho chủ đơn hoặc `ADMIN`; `GET /api/booking/orphans` chỉ `ADMIN`.
+  - `Payment` & `Notification`: endpoint ghi nội bộ (`POST /api/payment`, `POST /api/payment/otp`, `POST /api/notify`, `POST /api/notify/otp`) bị Nginx chặn từ ngoài và yêu cầu `X-Internal-Key` (hoặc `ADMIN`); `GET /api/payment`, `GET /api/notify/logs` yêu cầu `ADMIN` (hoặc `X-Internal-Key`).
+- **Luồng liên service bổ sung**: `User Service → Notification Service` (`POST /api/notify/otp` kèm `X-Internal-Key` & `X-Request-ID`) cho đăng nhập 2FA Admin và quên mật khẩu khách hàng.
+- **Sức khỏe & Quan sát**: Cả 6 service có `/health/live` (liveness) và `/health/ready` (readiness, ping `SELECT 1`); Booking có `/metrics` (Prometheus text: `orphan_payment_total`, `seat_hold_expired_total`).
+
 Sửa file này → PR → ít nhất **2 thành viên** (gồm người sở hữu service bị ảnh hưởng) duyệt → cập nhật `CHANGELOG.md`.

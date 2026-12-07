@@ -1,8 +1,7 @@
-# SOA Đặt vé phim — Bộ khung Python / FastAPI / SQLite
+# SOA Đặt vé phim — 6 Microservice Python / FastAPI / SQLite
 
-> **Trạng thái: KHUNG (scaffold).** Chưa có nghiệp vụ, chưa có CRUD, chưa có schema SQLite.
-> Mỗi service chỉ khởi động được và trả `GET /health`. Toàn bộ nghiệp vụ do 6 thành viên viết tiếp theo README của mình.
-> Mã nguồn cũ (PHP/Java/C#/Node/Go/Python thuần) **giữ nguyên** trong `services/` để đối chiếu hành vi.
+> **Trạng thái: Hoàn thiện (Production-ready cho đồ án SOA).**
+> Toàn bộ 6 microservice đã triển khai đầy đủ nghiệp vụ, SQLite WAL, RBAC JWT, `X-Internal-Key`, structured JSON logging, `/health/live`, `/health/ready`, và `/metrics`.
 
 ## 1. Mục tiêu và kiến trúc
 

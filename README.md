@@ -62,20 +62,19 @@ docker compose down         # dừng container (giữ lại volume dữ liệu S
 - Khi dùng Gateway, có thể truy cập trực tiếp **Client qua Gateway:** `http://localhost:8000` (hoặc `http://localhost:8080?gateway=http://localhost:8000`).
 
 ### Quét QR thanh toán online bằng điện thoại (ngrok)
-Để điện thoại quét mã QR trong mục **"Quét thử bằng điện thoại"** và xác nhận thanh toán OTP qua Internet:
-1. Cập nhật domain ngrok của bạn vào `DEFAULT_SANDBOX_URL` trong [client/js/config.js](client/js/config.js) (nếu dùng domain khác).
-2. Chạy Docker Compose như trên, sau đó mở 1 tunnel ngrok trỏ vào **Gateway cổng `8000`** (cổng này phục vụ cả Client lẫn toàn bộ API):
-   - **Cách A (ngrok cài trên máy):**
-     ```bash
-     ngrok http 8000
-     ```
-   - **Cách B (chạy bằng Docker profile `ngrok`):** điền `NGROK_AUTHTOKEN` vào `services-py/.env`, rồi chạy:
-     ```bash
-     cd services-py
-     docker compose --profile ngrok up -d
-     ```
-     *(Xem URL ngrok tại `http://localhost:4040`.)*
-3. Khi quét mã QR trên điện thoại, trình duyệt mở thẳng trang xác nhận thanh toán chỉ cần nhập **mã OTP gửi về email** — **không yêu cầu đăng nhập lại** trên điện thoại.
+Để điện thoại quét mã QR trong mục thanh toán và xác nhận OTP qua Internet:
+1. Chạy Docker Compose như trên, sau đó mở 1 tunnel ngrok trỏ vào **Gateway cổng `8000`** (cổng này phục vụ cả Client lẫn toàn bộ API):
+   - **Cách A (ngrok cài trên máy):** `ngrok http 8000`
+   - **Cách B (chạy bằng Docker profile `ngrok`):** điền `NGROK_AUTHTOKEN` vào `services-py/.env`, rồi chạy `docker compose --profile ngrok up -d` (xem URL tại `http://localhost:4040`).
+2. Cấu hình URL public qua tham số `?publicUrl=https://<your-domain>.ngrok-free.dev` hoặc `localStorage["soa.publicUrl"]` — tuyệt đối không hard-code URL ngrok vào mã nguồn.
+3. Khi quét mã QR trên điện thoại, trình duyệt mở trang xác nhận thanh toán bằng `payToken` phạm vi 1 đơn (lưu trong `sessionStorage`, xóa khỏi URL ngay lập tức) và xác nhận bằng mã OTP gửi về email.
+
+### Triển khai chế độ Production (đóng cổng nội bộ)
+```bash
+cd services-py
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
+Chế độ production (`APP_ENV=production`) áp dụng fail-closed: bắt buộc `JWT_REQUIRED=true`, `JWT_SECRET` ≥ 32 byte, `INTERNAL_KEY`, không mở cổng nội bộ `5001–5006`, tắt `ngrok` và tắt `demo-token`. Xem thêm [`ARCHITECTURE.md`](ARCHITECTURE.md) và các tài liệu vận hành trong [`docs/runbooks/`](docs/runbooks/).
 
 ### Cấu hình biến môi trường (`.env`)
 Hệ thống **chạy được ngay với cấu hình mặc định** (chế độ demo: thanh toán giả lập, thông báo `SIMULATED`, token demo). Khi triển khai hoặc test đầy đủ tính năng, sao chép `services-py/.env.example` thành `services-py/.env` và chỉnh các nhóm biến sau:

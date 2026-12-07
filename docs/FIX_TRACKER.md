@@ -125,8 +125,8 @@
 | ID | Mô tả | Trạng thái | Bằng chứng kiểm chứng | Commit |
 |---|---|---|---|---|
 | M1 | Chuẩn hóa Microcopy (xóa CGV, MoMo, 72 byte UTF-8, Paid:/Pending:, băm, Movie Service, xử lý icon social) | DONE | Cleaned all UI strings & static social icons; static scan verified `M1_MICROCOPY_ZERO_HITS` | `4763e09` |
-| M2 | Chuẩn hóa múi giờ `Asia/Ho_Chi_Minh` (ISO offset backend + `Intl.DateTimeFormat` frontend + test với `TZ=America/New_York`) | DONE | `Intl.DateTimeFormat(Asia/Ho_Chi_Minh)` & `+07:00` parsing in Client/Admin + `tests/ui/test_timezone_vn.mjs` passed under NY/VN/UTC + backend NY TZ test (`M2_TZ_OK`) | `M2_COMMIT` |
-| M3 | Đồng bộ tài liệu (`DATABASE_CONTRACT.md`, `README.md`, `services-py/README.md`, `API_CONTRACT.md`, `admin/js/config.js`, tạo `ARCHITECTURE.md`) | TODO | — | — |
+| M2 | Chuẩn hóa múi giờ `Asia/Ho_Chi_Minh` (ISO offset backend + `Intl.DateTimeFormat` frontend + test với `TZ=America/New_York`) | DONE | `Intl.DateTimeFormat(Asia/Ho_Chi_Minh)` & `+07:00` parsing in Client/Admin + `tests/ui/test_timezone_vn.mjs` passed under NY/VN/UTC + backend NY TZ test (`M2_TZ_OK`) | `7478087` |
+| M3 | Đồng bộ tài liệu (`DATABASE_CONTRACT.md`, `README.md`, `services-py/README.md`, `API_CONTRACT.md`, `admin/js/config.js`, tạo `ARCHITECTURE.md`) | DONE | Updated all 5 docs/configs to Python/FastAPI/SQLite WAL/RBAC and created root `ARCHITECTURE.md` (`M3_OK`) | `M3_COMMIT` |
 | M4 | Viết 3 runbook 1 trang (`ORPHAN_PAYMENT`, backup/restore SQLite, xoay vòng secrets) + script backup SQLite | TODO | — | — |
 | M5 | Client/Admin production chỉ gọi qua Gateway (bỏ hardcode `:5001-:5006` ngoài dev) | TODO | — | — |
 
