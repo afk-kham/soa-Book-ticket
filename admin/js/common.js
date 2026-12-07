@@ -174,6 +174,13 @@
 
       var challengeId = "";
       var maskedEmail = "";
+      var savedUser = "";
+      var savedPass = "";
+      var resendTimer = null;
+
+      function clearResendTimer() {
+        if (resendTimer) { clearInterval(resendTimer); resendTimer = null; }
+      }
 
       function friendlyAuthError(status, json, fallback) {
         if (status === 404 || status >= 500) {
@@ -187,16 +194,17 @@
       }
 
       function renderStep1() {
+        clearResendTimer();
         wrap.innerHTML =
           '<div class="modal-dialog modal-dialog-centered"><div class="modal-content p-4">' +
           '<h5 class="mb-1 fw-bold" id="adm-login-title">Đăng nhập Quản trị viên</h5>' +
           '<p class="text-secondary small mb-3">Nhập tài khoản quản trị để nhận mã xác thực qua email.</p>' +
           '<div id="adm-login-err"></div>' +
           '<form id="adm-login-form">' +
-          '<div class="mb-3"><label class="form-label small fw-semibold" for="adm-u">Tên đăng nhập</label><input class="form-control" id="adm-u" placeholder="Nhập tên đăng nhập" autocomplete="username" required></div>' +
+          '<div class="mb-3"><label class="form-label small fw-semibold" for="adm-u">Tên đăng nhập</label><input class="form-control" id="adm-u" value="' + esc(savedUser) + '" placeholder="Nhập tên đăng nhập" autocomplete="username" required></div>' +
           '<div class="mb-4"><label class="form-label small fw-semibold" for="adm-p">Mật khẩu</label>' +
             '<div class="adm-pw-group">' +
-              '<input class="form-control" id="adm-p" type="password" placeholder="Nhập mật khẩu" autocomplete="current-password" required>' +
+              '<input class="form-control" id="adm-p" type="password" value="' + esc(savedPass) + '" placeholder="Nhập mật khẩu" autocomplete="current-password" required>' +
               '<button type="button" class="adm-pw-toggle" id="adm-pw-eye" aria-label="Hiện mật khẩu" title="Hiện mật khẩu"><i class="bi bi-eye"></i></button>' +
             '</div>' +
           '</div>' +
@@ -207,7 +215,8 @@
         var uEl = document.getElementById("adm-u");
         var pEl = document.getElementById("adm-p");
         var eyeBtn = document.getElementById("adm-pw-eye");
-        if (uEl) uEl.focus();
+        if (savedUser && pEl) pEl.focus();
+        else if (uEl) uEl.focus();
         if (eyeBtn && pEl) {
           eyeBtn.onclick = function () {
             var show = pEl.type === "password";
@@ -229,6 +238,8 @@
           ev.preventDefault();
           var u = document.getElementById("adm-u").value.trim();
           var p = document.getElementById("adm-p").value;
+          savedUser = u;
+          savedPass = p;
           var errBox = document.getElementById("adm-login-err");
           var btn = document.getElementById("adm-go");
           btn.disabled = true;
@@ -260,9 +271,11 @@
       }
 
       function renderStep2(info) {
+        clearResendTimer();
         var devHint = info && info.devOtp
-          ? '<div class="alert alert-info py-2 small mb-3">Mã xác thực thử nghiệm: <b>' + esc(info.devOtp) + '</b></div>'
+          ? '<div class="alert alert-info py-2 small mb-3" id="adm-dev-hint">Mã xác thực thử nghiệm: <b>' + esc(info.devOtp) + '</b></div>'
           : "";
+        var cd = Math.max(0, Number(info && info.resendAfterSeconds != null ? info.resendAfterSeconds : 30));
         wrap.innerHTML =
           '<div class="modal-dialog modal-dialog-centered"><div class="modal-content p-4">' +
           '<h5 class="mb-1 fw-bold" id="adm-login-title">Nhập mã xác thực</h5>' +
@@ -270,14 +283,67 @@
           devHint +
           '<div id="adm-login-err"></div>' +
           '<form id="adm-otp-form">' +
-          '<div class="mb-4"><label class="form-label small fw-semibold" for="adm-otp">Mã OTP</label>' +
+          '<div class="mb-3"><label class="form-label small fw-semibold" for="adm-otp">Mã OTP</label>' +
           '<input class="form-control text-center fw-bold fs-5" style="letter-spacing:6px" id="adm-otp" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="••••••" autocomplete="one-time-code" required></div>' +
+          '<div class="d-flex justify-content-end mb-3">' +
+          '<button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" id="adm-resend"' + (cd > 0 ? " disabled" : "") + '>' +
+          (cd > 0 ? "Gửi lại mã sau " + cd + "s" : "Gửi lại mã") + "</button>" +
+          "</div>" +
           '<div class="d-flex justify-content-between gap-2">' +
           '<button type="button" class="btn btn-outline-secondary" id="adm-back">← Quay lại</button>' +
           '<button type="submit" class="btn btn-primary px-4" id="adm-verify">Đăng nhập</button>' +
           '</div></form></div></div>';
         var otpEl = document.getElementById("adm-otp");
         if (otpEl) otpEl.focus();
+        var resendBtn = document.getElementById("adm-resend");
+        function startCooldown(sec) {
+          clearResendTimer();
+          var left = sec;
+          if (!resendBtn) return;
+          if (left <= 0) {
+            resendBtn.disabled = false;
+            resendBtn.textContent = "Gửi lại mã";
+            return;
+          }
+          resendBtn.disabled = true;
+          resendBtn.textContent = "Gửi lại mã sau " + left + "s";
+          resendTimer = setInterval(function () {
+            left -= 1;
+            if (left <= 0) {
+              clearResendTimer();
+              if (resendBtn) { resendBtn.disabled = false; resendBtn.textContent = "Gửi lại mã"; }
+            } else if (resendBtn) {
+              resendBtn.textContent = "Gửi lại mã sau " + left + "s";
+            }
+          }, 1000);
+        }
+        startCooldown(cd);
+        if (resendBtn) {
+          resendBtn.onclick = async function () {
+            var errBox = document.getElementById("adm-login-err");
+            errBox.innerHTML = "";
+            resendBtn.disabled = true;
+            resendBtn.textContent = "Đang gửi lại...";
+            try {
+              var r = await fetch(S.user.base + "/api/admin/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username: savedUser, password: savedPass })
+              });
+              var j = null;
+              try { j = await r.json(); } catch (e) {}
+              if (!r.ok || !j || j.status !== "success") {
+                throw new Error(friendlyAuthError(r.status, j, "Chưa thể gửi lại mã, vui lòng đợi giây lát."));
+              }
+              challengeId = j.data.challengeId;
+              toast("Đã gửi lại mã xác thực tới " + maskedEmail);
+              renderStep2(j.data);
+            } catch (ex) {
+              errBox.innerHTML = '<div class="alert alert-danger py-2 small mb-3">' + esc(ex.message) + "</div>";
+              startCooldown(5);
+            }
+          };
+        }
         document.getElementById("adm-back").onclick = renderStep1;
         document.getElementById("adm-otp-form").onsubmit = async function (ev) {
           ev.preventDefault();
@@ -330,6 +396,7 @@
       document.addEventListener("keydown", onEsc);
 
       function closeModal() {
+        clearResendTimer();
         document.removeEventListener("keydown", onEsc);
         wrap.remove();
         _loginPromise = null;

@@ -43,6 +43,15 @@ def create_challenge(
         conn.commit()
 
 
+def latest_challenge_for_user(username: str) -> dict | None:
+    with _conn() as conn:
+        row = conn.execute(
+            "SELECT challenge_id, username, expires_at, used FROM admin_2fa_challenges WHERE username = ? ORDER BY expires_at DESC LIMIT 1",
+            (username,),
+        ).fetchone()
+        return dict(row) if row is not None else None
+
+
 def get_challenge(challenge_id: str) -> dict | None:
     with _conn() as conn:
         row = conn.execute(

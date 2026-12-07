@@ -71,10 +71,19 @@ def start_challenge(account: UserAccount) -> dict:
         raise Admin2faError(400, "EMAIL_REQUIRED", "Tài khoản quản trị chưa có email để nhận mã xác thực")
 
     ttl = max(60, min(int(config.ADMIN_2FA_TTL_SECONDS), 900))
+    resend_cd = max(0, int(getattr(config, "ADMIN_2FA_RESEND_SECONDS", 30)))
+    now = int(time.time())
+    if resend_cd > 0:
+        prev = admin_2fa_repository.latest_challenge_for_user(account.username)
+        if prev is not None and int(prev["used"]) == 0:
+            prev_created = int(prev["expires_at"]) - ttl
+            wait = resend_cd - (now - prev_created)
+            if 0 < wait <= resend_cd:
+                raise Admin2faError(429, "OTP_TOO_SOON", f"Vui lòng đợi {wait} giây trước khi gửi lại mã")
+
     challenge_id = secrets.token_urlsafe(24)
     otp = f"{secrets.randbelow(1000000):06d}"
     otp_hash = _hash_otp(challenge_id, otp)
-    now = int(time.time())
 
     admin_2fa_repository.create_challenge(challenge_id, account.id, account.username, otp_hash, now + ttl, now)
 
@@ -84,6 +93,7 @@ def start_challenge(account: UserAccount) -> dict:
         "challengeId": challenge_id,
         "maskedEmail": _mask_email(email),
         "expiresInSeconds": ttl,
+        "resendAfterSeconds": resend_cd,
         "delivery": delivery,
     }
     if config.OTP_DEBUG:

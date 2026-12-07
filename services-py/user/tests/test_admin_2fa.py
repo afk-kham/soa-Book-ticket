@@ -56,3 +56,17 @@ def test_admin_2fa_full_flow(client, monkeypatch):
     # Không thể dùng lại challengeId đã xác thực
     r_reuse = client.post("/api/admin/login/verify", json={"challengeId": data["challengeId"], "otp": otp})
     assert r_reuse.status_code == 401
+
+
+def test_admin_2fa_resend_cooldown(client, monkeypatch):
+    client.post("/api/users", json={"username": "admin", "password": "Admin@123", "email": "admin@cinema.local", "role": "ADMIN"})
+    monkeypatch.setattr(config, "OTP_DEBUG", True)
+    monkeypatch.setattr(config, "ADMIN_2FA_RESEND_SECONDS", 30)
+    monkeypatch.setattr(admin_2fa, "_send_email_otp", lambda account, otp, ttl: "SIMULATED")
+
+    r1 = client.post("/api/admin/login", json={"username": "admin", "password": "Admin@123"})
+    assert r1.status_code == 200
+    assert r1.json()["data"]["resendAfterSeconds"] == 30
+
+    r2 = client.post("/api/admin/login", json={"username": "admin", "password": "Admin@123"})
+    assert r2.status_code == 429 and r2.json()["code"] == "OTP_TOO_SOON"

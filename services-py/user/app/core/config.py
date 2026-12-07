@@ -17,3 +17,4 @@ NOTIFICATION_SERVICE_URL = os.environ.get("NOTIFICATION_SERVICE_URL", "http://no
 INTERNAL_KEY = os.environ.get("INTERNAL_KEY", "")
 OTP_DEBUG = os.environ.get("OTP_DEBUG", "false").strip().lower() in ("1", "true", "yes")
 ADMIN_2FA_TTL_SECONDS = int(os.environ.get("ADMIN_2FA_TTL_SECONDS", "300"))
+ADMIN_2FA_RESEND_SECONDS = int(os.environ.get("ADMIN_2FA_RESEND_SECONDS", "30"))
