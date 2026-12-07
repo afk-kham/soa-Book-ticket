@@ -38,6 +38,8 @@ def init_db(seed: bool = True) -> int:
     path.parent.mkdir(parents=True, exist_ok=True)
     seeded_count = 0
     with sqlite3.connect(path) as conn:
+        conn.execute("PRAGMA busy_timeout = 5000")
+        conn.execute("PRAGMA journal_mode = WAL")
         conn.executescript(SCHEMA_SQL)
         if seed:
             before_changes = conn.total_changes

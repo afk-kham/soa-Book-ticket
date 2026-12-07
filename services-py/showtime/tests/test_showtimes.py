@@ -309,3 +309,13 @@ def test_showtime_omits_x_request_id_when_no_context(monkeypatch):
     finally:
         request_id_var.reset(token)
     assert seen_headers and "x-request-id" not in seen_headers[0]
+
+
+def test_sqlite_wal_and_busy_timeout_pragmas(client):
+    from app.db.connection import get_connection
+
+    with get_connection() as conn:
+        mode = conn.execute("PRAGMA journal_mode").fetchone()[0]
+        timeout = conn.execute("PRAGMA busy_timeout").fetchone()[0]
+    assert str(mode).lower() == "wal"
+    assert int(timeout) == 5000

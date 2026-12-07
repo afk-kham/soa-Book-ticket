@@ -464,3 +464,13 @@ def test_vnpay_create_rbac_when_jwt_required(client, monkeypatch):
         headers={"Authorization": f"Bearer {user_tok}"},
     )
     assert r_user.status_code == 403
+
+
+def test_sqlite_wal_and_busy_timeout_pragmas(client):
+    from app.db.connection import get_connection
+
+    with get_connection() as conn:
+        mode = conn.execute("PRAGMA journal_mode").fetchone()[0]
+        timeout = conn.execute("PRAGMA busy_timeout").fetchone()[0]
+    assert str(mode).lower() == "wal"
+    assert int(timeout) == 5000
