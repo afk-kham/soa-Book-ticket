@@ -47,3 +47,9 @@ services:
   ngrok:
     profiles: ["disabled-in-prod"]
     ports: !reset []
+
+  client:
+    ports: !reset []
+
+  admin:
+    ports: !reset []

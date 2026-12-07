@@ -11,19 +11,31 @@ window.SOA = (function () {
       return u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1");
     } catch (e) { return false; }
   }
-  // API Gateway (tùy chọn): chỉ cho phép origin hiện tại hoặc localhost/127.0.0.1; ?gateway=off để tắt.
-  var gw = (location.search.match(/[?&]gateway=([^&]+)/) || [])[1];
+  // M5: Ngoài môi trường local dev (:8080/:8081 HTTP localhost), Admin mặc định gọi qua Gateway origin (không hard-code :5001..:5006).
+  var isLocalDev = location.protocol === "http:" &&
+    (host === "localhost" || host === "127.0.0.1") &&
+    (location.port === "8080" || location.port === "8081") &&
+    window.SOA_ENV !== "production";
+  var defaultGateway = isLocalDev ? null : ((location.port === "8080" || location.port === "8081") ? ("http://" + host + ":8000") : location.origin);
+  var gwParam = (location.search.match(/[?&]gateway=([^&]+)/) || [])[1];
+  var gw = defaultGateway;
   try {
-    if (gw === "off") sessionStorage.removeItem("soa.gateway");
-    else if (gw) {
-      var decGw = decodeURIComponent(gw);
-      if (isAllowedGateway(decGw)) sessionStorage.setItem("soa.gateway", decGw);
+    if (gwParam === "off" && isLocalDev) {
+      sessionStorage.removeItem("soa.gateway");
+      gw = null;
+    } else if (gwParam && gwParam !== "off") {
+      var decGw = decodeURIComponent(gwParam);
+      if (isAllowedGateway(decGw)) {
+        sessionStorage.setItem("soa.gateway", decGw);
+        gw = decGw;
+      }
+    } else if (isLocalDev) {
+      var storedGw = sessionStorage.getItem("soa.gateway");
+      gw = (storedGw && isAllowedGateway(storedGw)) ? storedGw : null;
     }
-    var storedGw = sessionStorage.getItem("soa.gateway");
-    gw = (storedGw && isAllowedGateway(storedGw)) ? storedGw : null;
   } catch (e) {
-    var rawGw = gw && gw !== "off" ? decodeURIComponent(gw) : "";
-    gw = (rawGw && isAllowedGateway(rawGw)) ? rawGw : null;
+    var rawGw = gwParam && gwParam !== "off" ? decodeURIComponent(gwParam) : "";
+    gw = (rawGw && isAllowedGateway(rawGw)) ? rawGw : defaultGateway;
   }
   var cfg = {
     services: {
@@ -35,9 +47,13 @@ window.SOA = (function () {
       notification: s("notification", "Notification", 5006, "TV6", "/api/notify/logs", "Python / FastAPI", "notification.db · SQLite", "Thông báo")
     },
     paymentMethods: [{value: "BANK_TRANSFER", label: "QR chuyển khoản"}, {value: "VNPAY", label: "VNPAY Sandbox"}, {value: "CASH", label: "Tiền mặt tại quầy"}],
-    // Trang đặt vé của khách (dùng để mở trang và lấy ảnh poster trong img/posters)
-    clientBase: "http://" + host + ":8080"
+    // Trang đặt vé của khách: nếu đang đi qua Gateway thì trỏ thẳng về root Gateway
+    clientBase: gw ? (gw.replace(/\/+$/, "") + "/") : ("http://" + host + ":8080")
   };
-  if (gw) Object.keys(cfg.services).forEach(function (k) { cfg.services[k].base = gw.replace(/\/+$/, ""); });
+  if (gw) {
+    var gwBase = gw.replace(/\/+$/, "");
+    Object.keys(cfg.services).forEach(function (k) { cfg.services[k].base = gwBase; });
+  }
+  cfg.gatewayUrl = gw || "";
   return cfg;
 })();
