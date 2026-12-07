@@ -107,11 +107,12 @@ def test_create_not_configured_503(client, monkeypatch):
 
 
 def test_return_success_records_paid_and_redirects(client):
-    r = _return(client)
+    txn_ref = client.post("/api/payment/vnpay/create", json={"bookingId": 7, "amount": 90000}).json()["data"]["txnRef"]
+    r = _return(client, vnp_TxnRef=txn_ref)
     assert r.status_code == 302 and r.headers["location"] == "http://client.test/#/vnpay-return/7/ok"
     tx = client.get("/api/payment?bookingId=7").json()["data"]
     assert len(tx) == 1 and tx[0]["status"] == "PAID" and tx[0]["method"] == "VNPAY" and tx[0]["amount"] == 90000
-    assert _return(client).headers["location"].endswith("/7/ok")  # tải lại: không tạo thêm, vẫn thành công
+    assert _return(client, vnp_TxnRef=txn_ref).headers["location"].endswith("/7/ok")  # tải lại: không tạo thêm, vẫn thành công
     assert len(client.get("/api/payment?bookingId=7").json()["data"]) == 1
 
 
@@ -134,7 +135,9 @@ def test_return_garbage_redirects_home(client):
 
 
 def test_ipn_success_and_duplicate_returns_00_then_02(client):
-    params = _signed({"vnp_TxnRef": "7_1", "vnp_Amount": "9000000", "vnp_ResponseCode": "00", "vnp_TransactionStatus": "00"})
+    txn_ref = client.post("/api/payment/vnpay/create", json={"bookingId": 7, "amount": 90000}).json()["data"]["txnRef"]
+    assert len(txn_ref.split("_")) == 3  # V1: 3-part txnRef {bookingId}_{ts}_{hex6}
+    params = _signed({"vnp_TxnRef": txn_ref, "vnp_Amount": "9000000", "vnp_ResponseCode": "00", "vnp_TransactionStatus": "00"})
     r1 = client.get("/api/payment/vnpay/ipn", params=params)
     assert r1.status_code == 200
     assert r1.json() == {"RspCode": "00", "Message": "Confirm Success"}
@@ -145,6 +148,26 @@ def test_ipn_success_and_duplicate_returns_00_then_02(client):
     assert r2.status_code == 200
     assert r2.json()["RspCode"] == "02"
     assert len(client.get("/api/payment?bookingId=7").json()["data"]) == 1
+
+
+def test_vnpay_unrecorded_order_fails_closed(client):
+    # V1: đơn không có trong vnpay_orders bị từ chối fail-closed (cả return và IPN)
+    r_ret = _return(client, vnp_TxnRef="99_1700000000_abcdef")
+    assert r_ret.status_code == 302 and r_ret.headers["location"].endswith("/99/fail")
+    assert client.get("/api/payment?bookingId=99").json()["data"] == []
+
+    params = _signed({"vnp_TxnRef": "99_1700000000_abcdef", "vnp_Amount": "9000000", "vnp_ResponseCode": "00", "vnp_TransactionStatus": "00"})
+    r_ipn = client.get("/api/payment/vnpay/ipn", params=params)
+    assert r_ipn.status_code == 200 and r_ipn.json()["RspCode"] == "01"
+    assert client.get("/api/payment?bookingId=99").json()["data"] == []
+
+
+def test_vnpay_amount_mismatch_rejected(client):
+    txn_ref = client.post("/api/payment/vnpay/create", json={"bookingId": 8, "amount": 90000}).json()["data"]["txnRef"]
+    params = _signed({"vnp_TxnRef": txn_ref, "vnp_Amount": "100000", "vnp_ResponseCode": "00", "vnp_TransactionStatus": "00"})
+    r_ipn = client.get("/api/payment/vnpay/ipn", params=params)
+    assert r_ipn.status_code == 200 and r_ipn.json()["RspCode"] == "01"
+    assert client.get("/api/payment?bookingId=8").json()["data"] == []
 
 
 def test_ipn_bad_signature_returns_97_and_records_nothing(client):

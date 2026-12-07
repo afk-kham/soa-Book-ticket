@@ -19,6 +19,7 @@ INTERNAL_KEY = os.environ.get("INTERNAL_KEY", "")
 # VNPAY Sandbox (thanh toán thử). Lấy từ env/.env — KHÔNG commit khóa thật (xem .env.example).
 VNPAY_TMN_CODE = os.environ.get("VNPAY_TMN_CODE", "")
 VNPAY_HASH_SECRET = os.environ.get("VNPAY_HASH_SECRET", "")
+VNPAY_ALLOW_UNRECORDED_ORDERS = os.environ.get("VNPAY_ALLOW_UNRECORDED_ORDERS", "false").strip().lower() in ("1", "true", "yes")
 VNPAY_URL = os.environ.get("VNPAY_URL", "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html")
 # URL mà trình duyệt được VNPAY chuyển về sau khi thanh toán (phải truy cập được từ máy người dùng)
 VNPAY_RETURN_URL = os.environ.get("VNPAY_RETURN_URL", f"http://localhost:{PORT}/api/payment/vnpay/return")

@@ -39,8 +39,15 @@ def _record_vnpay_order(txn_ref: str, booking_id: int, expected_amount: int) -> 
         conn.commit()
 
 
-def _verify_and_consume_vnpay_order(txn_ref: str, amount: int) -> bool:
-    """Nếu txnRef được tạo qua build_payment_url, kiểm tra đúng số tiền và chưa từng dùng."""
+_TXN_REF_RE = re.compile(r"[0-9]+_[0-9]+(?:_[0-9a-fA-F]+)?")
+
+
+def _verify_and_consume_vnpay_order(txn_ref: str, amount: int) -> str:
+    """Kiểm tra đơn VNPAY fail-closed: phải tồn tại trong vnpay_orders, khớp số tiền, chưa dùng.
+
+    Trả về: "OK" | "ALREADY_USED" | "NOT_FOUND" | "AMOUNT_MISMATCH".
+    Chỉ cho phép fallback khi VNPAY_ALLOW_UNRECORDED_ORDERS=true (test/legacy).
+    """
     with get_connection() as conn:
         _ensure_vnpay_table(conn)
         conn.execute("BEGIN IMMEDIATE")
@@ -50,13 +57,18 @@ def _verify_and_consume_vnpay_order(txn_ref: str, amount: int) -> bool:
         ).fetchone()
         if row is None:
             conn.commit()
-            return True
-        if int(row["used"]) != 0 or int(row["expected_amount"]) != amount:
+            if getattr(config, "VNPAY_ALLOW_UNRECORDED_ORDERS", False):
+                return "OK"
+            return "NOT_FOUND"
+        if int(row["expected_amount"]) != amount:
             conn.rollback()
-            return False
+            return "AMOUNT_MISMATCH"
+        if int(row["used"]) != 0:
+            conn.commit()
+            return "ALREADY_USED"
         conn.execute("UPDATE vnpay_orders SET used = 1 WHERE txn_ref = ?", (txn_ref,))
         conn.commit()
-        return True
+        return "OK"
 
 VN_TZ = timezone(timedelta(hours=7))
 _IPV4 = re.compile(r"\d{1,3}(\.\d{1,3}){3}")
@@ -139,7 +151,7 @@ def _process_vnpay_callback(params: dict) -> tuple[int | None, bool, bool]:
     Ném ServiceError("ALREADY_PAID") khi đơn đã được thanh toán trước đó.
     """
     ref = str(params.get("vnp_TxnRef", ""))
-    booking_id = int(ref.split("_")[0]) if re.fullmatch(r"[0-9]+_[0-9]+(?:_[0-9a-f]+)?", ref) else None
+    booking_id = int(ref.split("_")[0]) if _TXN_REF_RE.fullmatch(ref) else None
     if booking_id is None or not verify_signature(params):
         return None, False, False
     tmn = params.get("vnp_TmnCode")
@@ -151,7 +163,10 @@ def _process_vnpay_callback(params: dict) -> tuple[int | None, bool, bool]:
         amount = int(params["vnp_Amount"]) // 100
     except (KeyError, TypeError, ValueError):
         return booking_id, True, False
-    if not _verify_and_consume_vnpay_order(ref, amount):
+    verdict = _verify_and_consume_vnpay_order(ref, amount)
+    if verdict == "ALREADY_USED":
+        raise ServiceError(409, "ALREADY_PAID", f"Đơn #{booking_id} đã được thanh toán")
+    if verdict != "OK":
         return booking_id, True, False
     create_payment(booking_id, amount, "VNPAY")
     return booking_id, True, True
@@ -176,12 +191,12 @@ def handle_ipn(params: dict) -> dict[str, str]:
     if not configured():
         return {"RspCode": "99", "Message": "VNPAY not configured"}
     ref = str(params.get("vnp_TxnRef", ""))
-    if not re.fullmatch(r"[0-9]+_[0-9]+", ref) or "vnp_ResponseCode" not in params or "vnp_Amount" not in params:
+    if not _TXN_REF_RE.fullmatch(ref) or "vnp_ResponseCode" not in params or "vnp_Amount" not in params:
         if params.get("vnp_SecureHash") and not verify_signature(params):
             return {"RspCode": "97", "Message": "Invalid Checksum"}
         return {"RspCode": "99", "Message": "Missing or invalid parameters"}
     try:
-        _, sig_ok, _ = _process_vnpay_callback(params)
+        _, sig_ok, paid_ok = _process_vnpay_callback(params)
     except ServiceError as exc:
         if exc.code == "ALREADY_PAID":
             return {"RspCode": "02", "Message": "Order already confirmed"}
@@ -190,4 +205,6 @@ def handle_ipn(params: dict) -> dict[str, str]:
         return {"RspCode": "99", "Message": "Unknown error"}
     if not sig_ok:
         return {"RspCode": "97", "Message": "Invalid Checksum"}
+    if not paid_ok and params.get("vnp_ResponseCode") == "00":
+        return {"RspCode": "01", "Message": "Order not found or invalid amount"}
     return {"RspCode": "00", "Message": "Confirm Success"}
