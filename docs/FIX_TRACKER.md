@@ -90,8 +90,8 @@
 |---|---|---|---|---|
 | T1 | CI: `paths` filter theo service/client/admin; build Docker image tag `git-sha`; bỏ `:scaffold` | DONE | Added `dorny/paths-filter@v3` + `docker-build` (`soa-<svc>:${SHORT_SHA}`) to `.github/workflows/ci.yml` (`T1_YAML_OK`), zero `:scaffold` in compose | `4b7ca19` |
 | T2 | CI job chạy `docker compose` qua Gateway với `JWT_REQUIRED=true` + `INTERNAL_KEY` (smoke + RBAC + `--expect-down` + `test_e2e.py`) | DONE | Updated `run_tests.py` (`--jwt`, RBAC checks), `test_e2e.py` (JWT+OTP+BANK_TRANSFER), added `gateway-rbac-e2e` job in `.github/workflows/ci.yml` (`T2_OK`) | `d72d225` |
-| T3 | E2E Playwright (hoặc script E2E tự động) cho 2 luồng Khách và Admin | DONE | Added `tests/e2e/test_customer_and_admin_flows.py` (Customer + Admin CRUD + Playwright UI smoke; 3 tests collected) | `T3_COMMIT` |
-| T4 | Script test tranh chấp ghế 50–100 request đồng thời (đúng 1 thắng, còn lại 409, 0 lỗi 5xx DB locked) | TODO | — | — |
+| T3 | E2E Playwright (hoặc script E2E tự động) cho 2 luồng Khách và Admin | DONE | Added `tests/e2e/test_customer_and_admin_flows.py` (Customer + Admin CRUD + Playwright UI smoke; 3 tests collected) | `c810b13` |
+| T4 | Script test tranh chấp ghế 50–100 request đồng thời (đúng 1 thắng, còn lại 409, 0 lỗi 5xx DB locked) | DONE | `python tests/load/test_seat_race.py --concurrency 60`: 201=1, 409 SEAT_TAKEN=59, 5xx=0 in 0.37s | `T4_COMMIT` |
 | T5 | Thêm coverage report trong CI | TODO | — | — |
 
 ### Luồng người dùng
