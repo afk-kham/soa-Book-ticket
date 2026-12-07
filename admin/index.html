@@ -123,9 +123,16 @@ function smoothPath(pts) {
   return d;
 }
 
+function chartErrorHtml(msg) {
+  return '<div class="alert d-flex align-items-center justify-content-between gap-2 mb-0">' +
+    '<span>⚠ ' + esc(msg) + '</span>' +
+    '<button type="button" class="small secondary" onclick="data()">Thử lại</button>' +
+  '</div>';
+}
+
 function renderAreaChart(bks) {
   var box = document.getElementById("rev-area-chart");
-  if (!bks) { box.innerHTML = '<div class="alert">⚠ Không tải được dữ liệu đặt vé</div>'; return; }
+  if (bks === null) { box.innerHTML = chartErrorHtml("Không tải được dữ liệu đặt vé"); return; }
 
   var paid = bks.filter(function (b) { return b.status === "PAID"; });
   var byDay = {};
@@ -224,7 +231,7 @@ function renderAreaChart(bks) {
   box.querySelectorAll(".chart-pt").forEach(function (g) {
     g.addEventListener("mouseenter", function () {
       var s = series[Number(g.getAttribute("data-idx"))];
-      tip.innerHTML = "<b>" + esc(s.day) + "</b><br>Doanh thu: <b>" + Admin.money(s.rev) + "</b><br>Đơn PAID: <b>" + s.cnt + "</b>";
+      tip.innerHTML = "<b>" + esc(s.day) + "</b><br>Doanh thu: <b>" + Admin.money(s.rev) + "</b><br>Đơn đã thanh toán: <b>" + s.cnt + "</b>";
       tip.style.display = "block";
     });
     g.addEventListener("mousemove", function (ev) {
@@ -236,8 +243,9 @@ function renderAreaChart(bks) {
   });
 }
 
-function renderHBars(elId, items, color) {
+function renderHBars(elId, items, color, errMsg) {
   var el = document.getElementById(elId);
+  if (items === null) { el.innerHTML = chartErrorHtml(errMsg || "Không tải được dữ liệu"); return; }
   if (!items.length) { el.innerHTML = '<div class="text-secondary small">Chưa có dữ liệu doanh thu</div>'; return; }
   var maxVal = Math.max(1, items[0].val);
   el.innerHTML = items.map(function (it) {
@@ -251,12 +259,16 @@ function renderHBars(elId, items, color) {
 
 function renderMethodDonut(pays) {
   var el = document.getElementById("method-donut");
-  var okPays = (pays || []).filter(function (p) { return p.status === "PAID"; });
+  if (pays === null) {
+    el.innerHTML = chartErrorHtml("Không tải được dữ liệu thanh toán");
+    return;
+  }
+  var okPays = pays.filter(function (p) { return p.status === "PAID"; });
   if (!okPays.length) {
     el.innerHTML = '<div class="text-secondary small">Chưa có giao dịch thanh toán thành công</div>';
     return;
   }
-  var palette = { VNPAY: "#0ea5e9", MOMO: "#ec4899", BANK_TRANSFER: "#14b8a6", CASH: "#f5b301" };
+  var palette = { VNPAY: "#0ea5e9", BANK_TRANSFER: "#14b8a6", CASH: "#f5b301" };
   var counts = {};
   okPays.forEach(function (p) {
     var m = String(p.method || "OTHER").toUpperCase();
@@ -293,7 +305,8 @@ function renderMethodDonut(pays) {
 
 function renderGauge(bks) {
   var el = document.getElementById("conversion-gauge");
-  if (!bks || !bks.length) { el.innerHTML = '<div class="text-secondary small">Chưa có đơn đặt vé</div>'; return; }
+  if (bks === null) { el.innerHTML = chartErrorHtml("Không tải được dữ liệu đặt vé"); return; }
+  if (!bks.length) { el.innerHTML = '<div class="text-secondary small">Chưa có đơn đặt vé</div>'; return; }
   var paid = bks.filter(function (b) { return b.status === "PAID"; }).length;
   var pending = bks.filter(function (b) { return b.status === "PENDING"; }).length;
   var cancelled = bks.filter(function (b) { return b.status === "CANCELLED"; }).length;
@@ -309,9 +322,9 @@ function renderGauge(bks) {
         '<text x="75" y="81" text-anchor="middle" fill="var(--cinema-text-muted)" font-size="11">Đơn hoàn tất</text>' +
       '</svg>' +
       '<div class="d-flex justify-content-between w-100 small text-secondary mt-2 pt-2 border-top border-secondary">' +
-        '<span>Paid: <b class="text-success">' + paid + '</b></span>' +
-        '<span>Pending: <b class="text-warning">' + pending + '</b></span>' +
-        '<span>Hủy: <b class="text-danger">' + cancelled + '</b></span>' +
+        '<span>Đã thanh toán: <b class="text-success">' + paid + '</b></span>' +
+        '<span>Đang giữ: <b class="text-warning">' + pending + '</b></span>' +
+        '<span>Đã hủy: <b class="text-danger">' + cancelled + '</b></span>' +
       '</div>' +
     "</div>";
 }
@@ -376,30 +389,39 @@ async function data() {
   renderGauge(bks);
 
   // Top phim doanh thu cao nhất
-  var byMovie = {};
-  paid.forEach(function (b) {
-    byMovie[b.movieId] = (byMovie[b.movieId] || 0) + Number(b.totalPrice || 0);
-  });
-  var topMovies = Object.keys(byMovie).map(function (id) {
-    var m = movieMap[id];
-    return { label: m ? m.title : "Phim #" + id, val: byMovie[id], text: Admin.money(byMovie[id]) };
-  }).sort(function (a, b) { return b.val - a.val; }).slice(0, 5);
-  renderHBars("top-movies-bars", topMovies, "#14b8a6");
+  if (bks === null) {
+    renderHBars("top-movies-bars", null, "#14b8a6", "Không tải được doanh thu phim");
+    renderHBars("cinema-bars", null, "#f5b301", "Không tải được doanh thu theo rạp");
+  } else {
+    var byMovie = {};
+    paid.forEach(function (b) {
+      byMovie[b.movieId] = (byMovie[b.movieId] || 0) + Number(b.totalPrice || 0);
+    });
+    var topMovies = Object.keys(byMovie).map(function (id) {
+      var m = movieMap[id];
+      return { label: m ? m.title : "Phim #" + id, val: byMovie[id], text: Admin.money(byMovie[id]) };
+    }).sort(function (a, b) { return b.val - a.val; }).slice(0, 5);
+    renderHBars("top-movies-bars", topMovies, "#14b8a6");
 
-  // Doanh thu theo rạp
-  var byCinema = {};
-  paid.forEach(function (b) {
-    var s = showMap[b.showtimeId];
-    var cname = (s && s.cinema) ? s.cinema : "Khác";
-    byCinema[cname] = (byCinema[cname] || 0) + Number(b.totalPrice || 0);
-  });
-  var topCinemas = Object.keys(byCinema).map(function (c) {
-    return { label: c, val: byCinema[c], text: Admin.money(byCinema[c]) };
-  }).sort(function (a, b) { return b.val - a.val; }).slice(0, 5);
-  renderHBars("cinema-bars", topCinemas, "#f5b301");
+    // Doanh thu theo rạp
+    var byCinema = {};
+    paid.forEach(function (b) {
+      var s = showMap[b.showtimeId];
+      var cname = (s && s.cinema) ? s.cinema : (b.cinema || "Khác");
+      byCinema[cname] = (byCinema[cname] || 0) + Number(b.totalPrice || 0);
+    });
+    var topCinemas = Object.keys(byCinema).map(function (c) {
+      return { label: c, val: byCinema[c], text: Admin.money(byCinema[c]) };
+    }).sort(function (a, b) { return b.val - a.val; }).slice(0, 5);
+    renderHBars("cinema-bars", topCinemas, "#f5b301");
+  }
 
   var recent = document.getElementById("recent"), status = document.getElementById("status");
-  if (!bks) { recent.innerHTML = '<div class="alert">⚠ ' + off("Booking") + "</div>"; status.innerHTML = ""; return; }
+  if (bks === null) {
+    recent.innerHTML = chartErrorHtml("Không tải được danh sách đơn đặt vé");
+    status.innerHTML = chartErrorHtml("Không tải được trạng thái đơn đặt vé");
+    return;
+  }
 
   Admin.table(recent, [
     { label: "Mã", render: function (r) { return '<span class="id">#' + r.id + "</span>"; } },
