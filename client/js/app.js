@@ -1983,7 +1983,7 @@
     if (requireOtpInline) {
       bindOtp(id, b.username, undefined, function (val) {
         if (inlinePayBtn) inlinePayBtn.disabled = !val;
-      }, null, { autoSend: true });
+      }, null, { autoSend: false });
     }
     if (inlinePayBtn) {
       var inlineBusy = false;
