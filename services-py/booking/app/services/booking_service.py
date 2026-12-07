@@ -7,6 +7,7 @@ Không biết mã HTTP trả cho client (chỉ ném BookingError), không viết
 BEGIN IMMEDIATE nên hai yêu cầu cùng giành một ghế chỉ có đúng một yêu cầu thắng (D-10).
 Không có giao dịch phân tán: dùng trạng thái + bù trừ kiểu Saga đơn giản (INTEGRATION_FLOW.md §3).
 """
+import asyncio
 import logging
 from datetime import datetime, timedelta
 
@@ -126,11 +127,18 @@ class BookingService:
         pay_now: bool,
         authorization: str | None = None,
     ) -> BookingResult:
-        # 1) Xác thực tham chiếu logic bằng API của các service sở hữu dữ liệu
-        user = await self._ensure_user_exists(username)
+        # 1) Xác thực tham chiếu logic song song bằng API của các service sở hữu dữ liệu (giữ thứ tự lỗi User -> Movie -> Showtime)
+        results = await asyncio.gather(
+            self._ensure_user_exists(username),
+            self._ensure_movie_exists(movie_id),
+            self._showtime_details(showtime_id, movie_id),
+            return_exceptions=True,
+        )
+        for res in results:
+            if isinstance(res, BaseException):
+                raise res
+        user, movie, (price, showtime) = results
         canonical_username = _optional_str(user.get("username")) or username
-        movie = await self._ensure_movie_exists(movie_id)
-        price, showtime = await self._showtime_details(showtime_id, movie_id)
         if pay_now and config.OTP_REQUIRED:
             raise BookingError("OTP_REQUIRED", "Thanh toán cần mã OTP: đặt vé với payNow=false, gọi /otp rồi /pay")
 
