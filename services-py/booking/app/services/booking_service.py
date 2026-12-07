@@ -503,12 +503,18 @@ class BookingService:
         return self._owned(booking_id, viewer, is_admin)
 
     async def taken_seats(self, showtime_id: int) -> list[str]:
-        await self.expire_holds()
-        return sorted(self._repo.taken_seats(showtime_id))
+        # P2: đường GET nóng không gọi expire_holds() đồng bộ; lọc PENDING còn hạn ngay trong SQL
+        now = clock.now()
+        cutoff_str = clock.format_time(now - timedelta(minutes=config.HOLD_MINUTES))
+        now_str = clock.format_time(now)
+        return sorted(self._repo.taken_seats(showtime_id, active_cutoff=cutoff_str, now_str=now_str))
 
     async def availability(self, showtime_ids: list[int]) -> dict[int, int]:
-        await self.expire_holds()
-        return self._repo.taken_counts(showtime_ids)
+        # P2: đường GET nóng không gọi expire_holds() đồng bộ; lọc PENDING còn hạn ngay trong SQL
+        now = clock.now()
+        cutoff_str = clock.format_time(now - timedelta(minutes=config.HOLD_MINUTES))
+        now_str = clock.format_time(now)
+        return self._repo.taken_counts(showtime_ids, active_cutoff=cutoff_str, now_str=now_str)
 
     def _find(self, booking_id: int, repo: BookingRepository | None = None) -> Booking:
         booking = (repo or self._repo).get(booking_id) if booking_id <= MAX_ID else None

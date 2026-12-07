@@ -78,24 +78,62 @@ class BookingRepository:
             row = conn.execute(f"SELECT {_COLUMNS} FROM bookings WHERE id = ?", (booking_id,)).fetchone()
         return _to_entity(row) if row else None
 
-    def taken_seats(self, showtime_id: int) -> set[str]:
-        """Ghế đang bị giữ của một suất: đơn CANCELLED không giữ ghế."""
+    def taken_seats(
+        self, showtime_id: int, active_cutoff: str | None = None, now_str: str | None = None
+    ) -> set[str]:
+        """Ghế đang bị giữ của một suất: PAID hoặc PENDING chưa hết hạn (hoặc đang khóa thanh toán)."""
         with self._connection() as conn:
-            rows = conn.execute(
-                "SELECT seats FROM bookings WHERE showtime_id = ? AND status <> ?",
-                (showtime_id, CANCELLED),
-            ).fetchall()
+            if active_cutoff is None:
+                rows = conn.execute(
+                    "SELECT seats FROM bookings WHERE showtime_id = ? AND status <> ?",
+                    (showtime_id, CANCELLED),
+                ).fetchall()
+            else:
+                now_val = now_str or active_cutoff
+                rows = conn.execute(
+                    """
+                    SELECT seats FROM bookings
+                    WHERE showtime_id = ?
+                      AND (
+                          status = 'PAID'
+                          OR (
+                              status = ?
+                              AND (created_at > ? OR (pay_lock_until IS NOT NULL AND pay_lock_until >= ?))
+                          )
+                      )
+                    """,
+                    (showtime_id, PENDING, active_cutoff, now_val),
+                ).fetchall()
         return {seat for row in rows for seat in _split_seats(row["seats"])}
 
-    def taken_counts(self, showtime_ids: list[int]) -> dict[int, int]:
+    def taken_counts(
+        self, showtime_ids: list[int], active_cutoff: str | None = None, now_str: str | None = None
+    ) -> dict[int, int]:
         """Số ghế đang bị giữ của nhiều suất, giữ thứ tự id truyền vào, bỏ id trùng."""
         counts = dict.fromkeys(showtime_ids, 0)
         placeholders = ", ".join("?" for _ in counts)
         with self._connection() as conn:
-            rows = conn.execute(
-                f"SELECT showtime_id, seats FROM bookings WHERE status <> ? AND showtime_id IN ({placeholders})",
-                (CANCELLED, *counts),
-            ).fetchall()
+            if active_cutoff is None:
+                rows = conn.execute(
+                    f"SELECT showtime_id, seats FROM bookings WHERE status <> ? AND showtime_id IN ({placeholders})",
+                    (CANCELLED, *counts),
+                ).fetchall()
+            else:
+                now_val = now_str or active_cutoff
+                rows = conn.execute(
+                    f"""
+                    SELECT showtime_id, seats FROM bookings
+                    WHERE showtime_id IN ({placeholders})
+                      AND (
+                          status = 'PAID'
+                          OR (
+                              status = ?
+                              AND (created_at > ? OR (pay_lock_until IS NOT NULL AND pay_lock_until >= ?))
+                          )
+                      )
+                    """,
+                    (*counts, PENDING, active_cutoff, now_val),
+                ).fetchall()
         for row in rows:
             counts[row["showtime_id"]] += len(_split_seats(row["seats"]))
         return counts

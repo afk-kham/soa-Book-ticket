@@ -37,3 +37,30 @@ def test_p1_error_precedence_preserved_user_before_movie(client, upstreams):
     )
     assert r.status_code == 404
     assert r.json()["code"] == "USER_NOT_FOUND"
+
+
+def test_p2_hot_get_seats_and_availability_do_not_call_payment(client, upstreams):
+    """P2: GET /api/booking/seats và /availability không gọi Payment reconcile dù có đơn PENDING hết hạn."""
+    import sqlite3
+    from datetime import timedelta
+    from app.core import clock, config
+
+    r = client.post(
+        "/api/booking",
+        json={"username": "user1", "movieId": 1, "showtimeId": 1, "seats": ["D1"], "payNow": False},
+    )
+    assert r.status_code == 201
+    bid = r.json()["data"]["id"]
+    old_ts = clock.format_time(clock.now() - timedelta(minutes=15))
+    with sqlite3.connect(config.DB_PATH) as conn:
+        conn.execute("UPDATE bookings SET created_at = ? WHERE id = ?", (old_ts, bid))
+        conn.commit()
+
+    upstreams.calls.clear()
+    r_seats = client.get("/api/booking/seats?showtimeId=1")
+    r_avail = client.get("/api/booking/availability?showtimeIds=1")
+    assert r_seats.status_code == 200 and r_seats.json()["data"]["seats"] == []
+    assert r_avail.status_code == 200 and r_avail.json()["data"][0]["taken"] == 0
+    # Không phát sinh lời gọi HTTP sang Payment trên đường GET nóng
+    payment_calls = [req for req in upstreams.calls if req.url.port == 5005]
+    assert payment_calls == []
