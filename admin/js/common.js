@@ -405,6 +405,34 @@
     return _loginPromise;
   }
 
+  function fetchWithTimeout(url, opts, timeoutMs) {
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs || 10000) : null;
+    var merged = Object.assign({}, opts || {}, ctrl ? { signal: ctrl.signal } : {});
+    return fetch(url, merged).finally(function () { if (timer) clearTimeout(timer); });
+  }
+
+  function syncOfflineBanner() {
+    var el = document.getElementById("soa-offline-banner");
+    var offline = typeof navigator !== "undefined" && navigator.onLine === false;
+    if (offline) {
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "soa-offline-banner";
+        el.setAttribute("role", "status");
+        el.setAttribute("aria-live", "polite");
+        el.className = "alert alert-danger text-center mb-0 py-2 rounded-0 small fw-semibold";
+        el.style.cssText = "position:sticky;top:0;z-index:2000;";
+        el.textContent = "⚠ Mất kết nối mạng. Vui lòng kiểm tra đường truyền Internet.";
+        document.body.insertBefore(el, document.body.firstChild);
+      }
+    } else if (el) {
+      el.remove();
+    }
+  }
+  window.addEventListener("offline", syncOfflineBanner);
+  window.addEventListener("online", syncOfflineBanner);
+
   async function api(service, method, path, body, _retried) {
     if (!getAdminToken()) {
       await promptAdminLogin();
@@ -413,14 +441,20 @@
     var headers = body ? { "Content-Type": "application/json" } : {};
     var tok = getAdminToken();
     if (tok) headers["Authorization"] = "Bearer " + tok;
+    var isSlow = /\/(pay|otp|login|notify)(\b|$|\?)/.test(path || "");
     try {
-      res = await fetch(svc.base + path, {
+      res = await fetchWithTimeout(svc.base + path, {
         method: method,
         headers: headers,
         body: body ? JSON.stringify(body) : undefined
-      });
+      }, isSlow ? 22000 : 10000);
     } catch (e) {
-      var err = new Error("Hệ thống " + svc.label.toLowerCase() + " đang tạm ngưng hoặc không truy cập được. Vui lòng kiểm tra lại service.");
+      if (e && e.name === "AbortError") {
+        var te = new Error("Yêu cầu quá thời gian chờ. Vui lòng thử lại.");
+        te.code = "TIMEOUT";
+        throw te;
+      }
+      var err = new Error("Hệ thống " + svc.label.toLowerCase() + " đang tạm ngưng hoặc không truy cập được. Vui lòng thử lại sau.");
       err.code = "SERVICE_DOWN";
       throw err;
     }
@@ -683,6 +717,7 @@
       promptAdminLogin().catch(function () {});
     }
 
+    syncOfflineBanner();
     sidebarHealth(false);
   }
 

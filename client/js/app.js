@@ -106,8 +106,36 @@
     return message && !TECHNICAL.test(message) ? message : "Đã có lỗi xảy ra. Vui lòng thử lại sau.";
   }
 
+  /* ---------- Banner ngoại tuyến toàn cục (U1) ---------- */
+  function syncOfflineBanner() {
+    var el = document.getElementById("soa-offline-banner");
+    var offline = typeof navigator !== "undefined" && navigator.onLine === false;
+    if (offline) {
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "soa-offline-banner";
+        el.setAttribute("role", "status");
+        el.setAttribute("aria-live", "polite");
+        el.className = "alert alert-danger text-center mb-0 py-2 rounded-0 small fw-semibold";
+        el.style.cssText = "position:sticky;top:0;z-index:2000;";
+        el.innerHTML = '<i class="bi bi-wifi-off me-2"></i>Mất kết nối mạng. Vui lòng kiểm tra Internet để tiếp tục đặt vé.';
+        document.body.insertBefore(el, document.body.firstChild);
+      }
+    } else if (el) {
+      el.remove();
+    }
+  }
+  window.addEventListener("offline", syncOfflineBanner);
+  window.addEventListener("online", syncOfflineBanner);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", syncOfflineBanner);
+  else syncOfflineBanner();
+
   async function call(svc, method, path, body, tokenOverride) {
     var res, json;
+    var isSlowPath = /\/(pay|otp|vnpay)(\b|$|\?)/.test(path || "");
+    var timeoutMs = isSlowPath ? 22000 : 10000;
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs) : null;
     try {
       var headers = body ? { "Content-Type": "application/json" } : {};
       // Booking xác minh JWT khi bật JWT_REQUIRED: gửi token của phiên đăng nhập hoặc payToken quét QR
@@ -119,12 +147,20 @@
         method: method,
         headers: headers,
         body: body ? JSON.stringify(body) : undefined,
-        cache: "no-store"
+        cache: "no-store",
+        signal: ctrl ? ctrl.signal : undefined
       });
     } catch (e) {
+      if (e && e.name === "AbortError") {
+        var toErr = new Error("Yêu cầu quá thời gian chờ. Vui lòng thử lại sau.");
+        toErr.code = "TIMEOUT";
+        throw toErr;
+      }
       var down = new Error(DOWN[svc] || "Không kết nối được dịch vụ.");
       down.code = "SERVICE_DOWN";
       throw down;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
     try { json = await res.json(); } catch (e) { json = null; }
     if (!res.ok || !json || json.status !== "success") {
