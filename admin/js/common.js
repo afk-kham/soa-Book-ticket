@@ -749,9 +749,12 @@
     });
   }
 
+  var _activeModalPrevFocus = null;
+  var _activeConfirmResolve = null;
+
   function openForm(opts) {
     var bg = document.getElementById("modal-bg"), m = document.getElementById("modal");
-    var _prevModalFocus = document.activeElement;
+    _activeModalPrevFocus = document.activeElement;
     var html = '<h3 id="modal-title">' + esc(opts.title) + "</h3>" +
       (opts.subtitle ? '<p class="modal-sub">' + esc(opts.subtitle) + "</p>" : "") +
       '<form id="modal-form" novalidate>' + opts.fields.map(function (f) {
@@ -796,19 +799,34 @@
   function closeForm() {
     var bg = document.getElementById("modal-bg");
     if (bg) bg.classList.remove("open");
+    if (_activeConfirmResolve) {
+      var pendingResolve = _activeConfirmResolve;
+      _activeConfirmResolve = null;
+      pendingResolve(false);
+    }
+    if (_activeModalPrevFocus && document.contains(_activeModalPrevFocus)) {
+      try { _activeModalPrevFocus.focus(); } catch (e) {}
+    }
+    _activeModalPrevFocus = null;
   }
 
   function confirmBox(msg, okLabel) {
     return new Promise(function (resolve) {
       var bg = document.getElementById("modal-bg"), m = document.getElementById("modal");
+      _activeModalPrevFocus = document.activeElement;
+      _activeConfirmResolve = resolve;
       m.className = "modal confirm";
       m.innerHTML = '<div class="ic" style="width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--cinema-err-soft);color:var(--cinema-err);font-size:22px;margin-bottom:12px">!</div>' +
         '<h3 id="modal-title">Xác nhận thao tác</h3>' +
         '<p class="modal-sub">' + esc(msg) + "</p>" +
-        '<div class="actions"><button class="secondary" id="c-no">Hủy</button><button class="danger" id="c-yes">' + esc(okLabel || "Đồng ý") + "</button></div>";
+        '<div class="actions"><button type="button" class="secondary" id="c-no">Hủy</button><button type="button" class="danger" id="c-yes">' + esc(okLabel || "Đồng ý") + "</button></div>";
       bg.classList.add("open");
-      document.getElementById("c-yes").focus();
-      function done(v) { closeForm(); resolve(v); }
+      document.getElementById("c-no").focus();
+      function done(v) {
+        _activeConfirmResolve = null;
+        closeForm();
+        resolve(v);
+      }
       document.getElementById("c-no").onclick = function () { done(false); };
       document.getElementById("c-yes").onclick = function () { done(true); };
     });
