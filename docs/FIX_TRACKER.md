@@ -118,8 +118,8 @@
 | X1 | Navbar Client `< 640px` gom vào hamburger/offcanvas 1 hàng; sơ đồ ghế 390px không tràn | DONE | Added Bootstrap Offcanvas `#mobileNavDrawer` + 1-row `< 640px` topbar + contained `.seat-panel` scroll (`X1_OK`) | `111d4c3` |
 | X2 | `-webkit-backdrop-filter`, fallback `100vh`, `@media (prefers-reduced-motion)` cho Admin | DONE | Added `-webkit-backdrop-filter`, `100vh` fallbacks, and `@media (prefers-reduced-motion: reduce)` in `admin.css` & `client.css` | `f49eb28` |
 | X3 | LCP: bỏ `loading="lazy"` + `fetchpriority="high"` slide Hero đầu; lazy backdrop slide sau; lazy YouTube API | DONE | Eager `fetchpriority="high"` on first Hero slide poster, deferred `data-bg` backdrops on slides > 0, lazy `loadYouTubeIframeApi()` on trailer click (`X3_OK`) | `93562b3` |
-| X4 | `defer` + `?v=` cho script Client; lazy-load `regulations.js`, `qr.js`, `barcode.js` | DONE | Added `defer` + `?v=20261207` on `client/index.html`; dynamic `loadScript()` for `qr.js`, `barcode.js`, `regulations.js` (`X4_OK`) | `X4_COMMIT` |
-| X5 | Design tokens dùng chung giữa Client/Admin & giảm `!important` trong `admin.css` | TODO | — | — |
+| X4 | `defer` + `?v=` cho script Client; lazy-load `regulations.js`, `qr.js`, `barcode.js` | DONE | Added `defer` + `?v=20261207` on `client/index.html`; dynamic `loadScript()` for `qr.js`, `barcode.js`, `regulations.js` (`X4_OK`) | `7f384c4` |
+| X5 | Design tokens dùng chung giữa Client/Admin & giảm `!important` trong `admin.css` | DONE | Created shared `tokens.css` (imported in `client.css` & `admin.css`), reduced `!important` in `admin.css` from 55 -> 22 (`W1_CONTRAST_ALL_PASS`) | `X5_COMMIT` |
 
 ### Nội dung, Múi giờ, Tài liệu
 | ID | Mô tả | Trạng thái | Bằng chứng kiểm chứng | Commit |

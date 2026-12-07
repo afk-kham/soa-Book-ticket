@@ -1,0 +1,55 @@
+/* =============================================================================
+   SOA CINEMA — SHARED DESIGN TOKENS (Client & Admin Single Source of Truth)
+   Mọi màu thương hiệu, bề mặt, văn bản đạt chuẩn tương phản WCAG 2.2 AA (>= 4.5:1).
+============================================================================= */
+
+:root,
+[data-bs-theme="dark"] {
+  --cinema-bg: #0a0c13;
+  --cinema-surface: #111520;
+  --cinema-surface-1: #111520;
+  --cinema-surface-2: #181e2d;
+  --cinema-surface-3: #22293c;
+  --cinema-border: #262e43;
+  --cinema-border-light: #343e59;
+
+  --cinema-text: #f3f4f6;
+  --cinema-text-muted: #94a3b8;
+  --cinema-text-dim: #94a3b8;
+
+  --cinema-gold: #f5b301;
+  --cinema-gold-hover: #ffcf4d;
+  --cinema-gold-glow: rgba(245, 179, 1, 0.28);
+  --cinema-accent: var(--cinema-gold);
+  --cinema-red: #e50914;
+  --cinema-red-hover: #ff2d38;
+
+  --cinema-ok: #10b981;
+  --cinema-warn: #f59e0b;
+  --cinema-err: #ef4444;
+  --cinema-info: #38bdf8;
+
+  --cinema-radius: 14px;
+  --cinema-radius-sm: 8px;
+  --cinema-radius-lg: 20px;
+  --cinema-font: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+}
+
+[data-bs-theme="light"] {
+  --cinema-bg: #f8fafc;
+  --cinema-surface: #ffffff;
+  --cinema-surface-1: #ffffff;
+  --cinema-surface-2: #f1f5f9;
+  --cinema-surface-3: #e2e8f0;
+  --cinema-border: #cbd5e1;
+  --cinema-border-light: #94a3b8;
+
+  --cinema-text: #0f172a;
+  --cinema-text-muted: #475569;
+  --cinema-text-dim: #475569;
+
+  --cinema-gold: #b45309;
+  --cinema-gold-hover: #92400e;
+  --cinema-gold-glow: rgba(180, 83, 9, 0.22);
+  --cinema-accent: var(--cinema-gold);
+}

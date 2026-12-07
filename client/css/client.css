@@ -4,6 +4,8 @@
    hiệu ứng mờ backdrop, card hover nâng, vé điện tử răng cưa có mã vạch.
 ============================================================================= */
 
+@import url("tokens.css?v=20261207");
+
 :root {
   --soa-nav-h: 62px;
 }
