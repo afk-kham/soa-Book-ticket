@@ -2,7 +2,7 @@
 
 Chỉ các endpoint có trong API_CONTRACT §4 + /health (hạ tầng). /api/users có đủ CRUD (TV3 đã đồng ý).
 """
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 
 from app.api.deps import get_user_controller
 from app.controllers import UserController
@@ -39,34 +39,45 @@ def admin_login_verify(body: Admin2faVerifyRequest, controller: UserController =
 
 @api_router.get("/api/users", tags=["users"], summary="Danh sách; ?username=x -> mảng 0/1 phần tử")
 def list_users(
+    request: Request,
     username: str | None = Query(default=None),
     controller: UserController = Depends(get_user_controller),
 ):
-    return controller.list_users(username)
+    return controller.list_users(username, request)
 
 
 @api_router.get("/api/users/{user_id}", tags=["users"], summary="Chi tiết theo id")
-def get_user(user_id: str, controller: UserController = Depends(get_user_controller)):
-    return controller.get_user(user_id)
+def get_user(user_id: str, request: Request, controller: UserController = Depends(get_user_controller)):
+    return controller.get_user(user_id, request)
 
 
 
 @api_router.post("/api/users", status_code=201, tags=["users"], summary="Admin tạo người dùng (role USER/ADMIN)")
-def create_user(body: CreateUserRequest, controller: UserController = Depends(get_user_controller)):
-    return controller.create_user(body)
+def create_user(body: CreateUserRequest, request: Request, controller: UserController = Depends(get_user_controller)):
+    return controller.create_user(body, request)
 
 
 @api_router.put("/api/users/{user_id}", tags=["users"], summary="Sửa người dùng (mọi trường tùy chọn)")
-def update_user(user_id: str, body: UpdateUserRequest, controller: UserController = Depends(get_user_controller)):
-    return controller.update_user(user_id, body)
+def update_user(
+    user_id: str,
+    body: UpdateUserRequest,
+    request: Request,
+    controller: UserController = Depends(get_user_controller),
+):
+    return controller.update_user(user_id, body, request)
 
 
 # PATCH cùng hành vi với PUT: vẫn hoạt động nhưng ẩn khỏi Swagger cho gọn
 @api_router.patch("/api/users/{user_id}", include_in_schema=False)
-def patch_user(user_id: str, body: UpdateUserRequest, controller: UserController = Depends(get_user_controller)):
-    return controller.update_user(user_id, body)
+def patch_user(
+    user_id: str,
+    body: UpdateUserRequest,
+    request: Request,
+    controller: UserController = Depends(get_user_controller),
+):
+    return controller.update_user(user_id, body, request)
 
 
 @api_router.delete("/api/users/{user_id}", tags=["users"], summary="Xóa người dùng (không xóa ADMIN cuối cùng)")
-def delete_user(user_id: str, controller: UserController = Depends(get_user_controller)):
-    return controller.delete_user(user_id)
+def delete_user(user_id: str, request: Request, controller: UserController = Depends(get_user_controller)):
+    return controller.delete_user(user_id, request)

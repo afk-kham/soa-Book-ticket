@@ -174,12 +174,14 @@ class BookingService:
         return BookingResult(self._find(pending.id), payment, notification)
 
     async def _ensure_user_exists(self, username: str) -> dict:
+        headers = {"X-Internal-Key": config.INTERNAL_KEY} if config.INTERNAL_KEY else None
         reply = await self._upstream.send(
             "GET",
             f"{config.USER_SERVICE_URL.rstrip('/')}/api/users",
             "User Service",
             "USER_SERVICE_UNAVAILABLE",
             params={"username": username},
+            headers=headers,
         )
         if not reply.ok:
             raise BookingError("USER_SERVICE_ERROR", "User Service trả lỗi khi kiểm tra người dùng")

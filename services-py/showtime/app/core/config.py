@@ -29,3 +29,6 @@ VALIDATE_MOVIE = os.environ.get("VALIDATE_MOVIE", "true").strip().lower() != "fa
 AUTO_SCHEDULE_DAYS = int(os.environ.get("AUTO_SCHEDULE_DAYS", "7"))
 APP_TIMEZONE = os.environ.get("APP_TIMEZONE", "Asia/Ho_Chi_Minh")
 JWT_SECRET = os.environ.get("JWT_SECRET", "")
+APP_ENV = os.environ.get("APP_ENV", "development").strip().lower()
+JWT_REQUIRED = os.environ.get("JWT_REQUIRED", "true" if APP_ENV == "production" else "false").strip().lower() in ("1", "true", "yes")
+INTERNAL_KEY = os.environ.get("INTERNAL_KEY", "")

@@ -1,7 +1,11 @@
 """Controller: nhận dữ liệu từ Router, gọi Service, dựng envelope + mã HTTP. Không viết SQL."""
 import re
 
+from fastapi import Request
+
+from app.core import config
 from app.core.http import EnvelopeResponse, error, success
+from app.core.jwt_auth import JwtAuthError, is_internal_request, verify_authorization_header
 from app.schemas import (
     Admin2faVerifyRequest,
     CreateUserRequest,
@@ -67,33 +71,70 @@ class UserController:
         data = LoginResponse(id=user.id, username=user.username, role=user.role, token=token)
         return success(200, data.model_dump(by_alias=True))
 
-    def list_users(self, username: str | None) -> EnvelopeResponse:
-        users = self._service.list_users(username.strip() if username is not None else None)
+    def list_users(self, username: str | None, request: Request | None = None) -> EnvelopeResponse:
+        q_name = username.strip() if username is not None else None
+        if config.JWT_REQUIRED and request is not None and not is_internal_request(request.headers.get("x-internal-key")):
+            try:
+                claims = verify_authorization_header(request.headers.get("authorization"))
+            except JwtAuthError as exc:
+                return error(exc.status_code, exc.message, code=exc.code)
+            if claims.get("role") != "ADMIN":
+                if not q_name or q_name.casefold() != str(claims.get("sub", "")).casefold():
+                    return error(403, "Không đủ quyền xem danh sách người dùng", code="FORBIDDEN")
+        users = self._service.list_users(q_name)
         return success(200, [UserResponse.from_entity(u).model_dump(by_alias=True) for u in users])
 
-    def get_user(self, raw_id: str) -> EnvelopeResponse:
+    def get_user(self, raw_id: str, request: Request | None = None) -> EnvelopeResponse:
         user_id, bad = _parse_id(raw_id)
         if bad:
             return bad
+        if config.JWT_REQUIRED and request is not None and not is_internal_request(request.headers.get("x-internal-key")):
+            try:
+                claims = verify_authorization_header(request.headers.get("authorization"))
+            except JwtAuthError as exc:
+                return error(exc.status_code, exc.message, code=exc.code)
+            if claims.get("role") != "ADMIN" and int(claims.get("userId", -1)) != user_id:
+                return error(403, "Không đủ quyền xem thông tin người dùng khác", code="FORBIDDEN")
         try:
             user = self._service.get_user(user_id)
         except UserNotFoundError:
             return _not_found(user_id)
         return success(200, UserResponse.from_entity(user).model_dump(by_alias=True))
 
-    def create_user(self, body: CreateUserRequest) -> EnvelopeResponse:
+    def create_user(self, body: CreateUserRequest, request: Request | None = None) -> EnvelopeResponse:
+        role = body.role
+        if config.JWT_REQUIRED and request is not None:
+            auth_hdr = request.headers.get("authorization")
+            if role == "ADMIN":
+                try:
+                    verify_authorization_header(auth_hdr, required_role="ADMIN")
+                except JwtAuthError as exc:
+                    return error(exc.status_code, exc.message, code=exc.code)
+            else:
+                role = "USER"
         try:
-            user = self._service.create_user(body.username, body.password, body.email, body.role)
+            user = self._service.create_user(body.username, body.password, body.email, role)
         except UsernameTakenError:
             return error(409, "Tên đăng nhập đã tồn tại", code="CONFLICT")
         return success(201, UserResponse.from_entity(user).model_dump(by_alias=True))
 
-    def update_user(self, raw_id: str, body: UpdateUserRequest) -> EnvelopeResponse:
+    def update_user(self, raw_id: str, body: UpdateUserRequest, request: Request | None = None) -> EnvelopeResponse:
         user_id, bad = _parse_id(raw_id)
         if bad:
             return bad
+        changes = body.changes()
+        if config.JWT_REQUIRED and request is not None:
+            try:
+                claims = verify_authorization_header(request.headers.get("authorization"))
+            except JwtAuthError as exc:
+                return error(exc.status_code, exc.message, code=exc.code)
+            if claims.get("role") != "ADMIN":
+                if int(claims.get("userId", -1)) != user_id:
+                    return error(403, "Không đủ quyền chỉnh sửa người dùng khác", code="FORBIDDEN")
+                if "role" in changes and changes["role"] != "USER":
+                    return error(403, "Không được phép tự nâng quyền lên ADMIN", code="FORBIDDEN")
         try:
-            user = self._service.update_user(user_id, body.changes())
+            user = self._service.update_user(user_id, changes)
         except UserNotFoundError:
             return _not_found(user_id)
         except UsernameTakenError:
@@ -102,10 +143,17 @@ class UserController:
             return error(409, "Không thể hạ quyền quản trị viên cuối cùng", code="CONFLICT")
         return success(200, UserResponse.from_entity(user).model_dump(by_alias=True))
 
-    def delete_user(self, raw_id: str) -> EnvelopeResponse:
+    def delete_user(self, raw_id: str, request: Request | None = None) -> EnvelopeResponse:
         user_id, bad = _parse_id(raw_id)
         if bad:
             return bad
+        if config.JWT_REQUIRED and request is not None:
+            try:
+                claims = verify_authorization_header(request.headers.get("authorization"))
+            except JwtAuthError as exc:
+                return error(exc.status_code, exc.message, code=exc.code)
+            if claims.get("role") != "ADMIN" and int(claims.get("userId", -1)) != user_id:
+                return error(403, "Không đủ quyền xóa người dùng khác", code="FORBIDDEN")
         try:
             self._service.delete_user(user_id)
         except UserNotFoundError:

@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ValidationError
 
 from app.core import config
+from app.core.jwt_auth import JwtAuthError, is_internal_request, verify_authorization_header
 from app.core.errors import ApiError, success_response
 from app.schemas.notification import (CreateLogRequest, NotifyRequest, OtpNotifyRequest, UpdateLogRequest,
                                       log_to_dict, notify_to_dict)
@@ -72,33 +73,51 @@ async def send_otp(request: Request) -> JSONResponse:
     return success_response(notify_to_dict(n))
 
 
-async def list_logs(bookingId: str | None = Query(None, description="Lọc theo mã đơn"),
+def _require_admin(request: Request) -> None:
+    if not config.JWT_REQUIRED:
+        return
+    if is_internal_request(request.headers.get("x-internal-key")):
+        return
+    try:
+        verify_authorization_header(request.headers.get("authorization"), required_role="ADMIN")
+    except JwtAuthError as exc:
+        raise ApiError(exc.status_code, exc.message, code=exc.code)
+
+
+async def list_logs(request: Request,
+                    bookingId: str | None = Query(None, description="Lọc theo mã đơn"),
                     username: str | None = Query(None, description="Lọc theo tên (không phân biệt hoa thường)"),
                     channel: str | None = Query(None, description="Lọc theo kênh (EMAIL)")) -> JSONResponse:
+    _require_admin(request)
     logs = service.list_logs(bookingId, username, channel)
     return success_response([log_to_dict(n) for n in logs])
 
 
 async def create_log(request: Request) -> JSONResponse:
+    _require_admin(request)
     n = service.create_log(await _parse(request, CreateLogRequest))
     return success_response(log_to_dict(n), 201)
 
 
-async def get_log(log_id: str) -> JSONResponse:
+async def get_log(log_id: str, request: Request) -> JSONResponse:
+    _require_admin(request)
     return success_response(log_to_dict(service.get_log(_parse_id(log_id))))
 
 
 async def update_log(log_id: str, request: Request) -> JSONResponse:
+    _require_admin(request)
     lid = _parse_id(log_id)
     n = service.update_log(lid, await _parse(request, UpdateLogRequest))
     return success_response(log_to_dict(n))
 
 
-async def delete_log(log_id: str) -> JSONResponse:
+async def delete_log(log_id: str, request: Request) -> JSONResponse:
+    _require_admin(request)
     lid = _parse_id(log_id)
     service.delete_log(lid)
     return success_response({"id": lid, "deleted": True, "message": "Đã xóa nhật ký thông báo thành công"})
 
-async def find_key_word(keyword: str = Query(..., description="Từ khóa tìm kiếm")) -> JSONResponse:
+async def find_key_word(request: Request, keyword: str = Query(..., description="Từ khóa tìm kiếm")) -> JSONResponse:
+    _require_admin(request)
     logs = service.find_key_word(keyword)
     return success_response([log_to_dict(n) for n in logs])

@@ -8,15 +8,24 @@ Tuân thủ đầy đủ API_CONTRACT.md:
   - PUT  /api/movies/{id} (200 OK)
   - DELETE /api/movies/{id} (200 OK)
 """
-from fastapi import APIRouter, Depends, Path
+from fastapi import APIRouter, Depends, Path, Request
 from starlette.responses import Response
 
 from app.api.deps import get_movie_controller
 from app.controllers.movie_controller import MovieController
 from app.core import config
+from app.core.jwt_auth import is_internal_request, verify_authorization_header
 from app.schemas.movie import MovieCreate, MovieUpdate
 
 api_router = APIRouter()
+
+
+def require_admin(request: Request) -> None:
+    if not config.JWT_REQUIRED:
+        return
+    if is_internal_request(request.headers.get("x-internal-key")):
+        return
+    verify_authorization_header(request.headers.get("authorization"), required_role="ADMIN")
 
 
 @api_router.get(
@@ -61,6 +70,7 @@ def get_movie(
 )
 def create_movie(
     body: MovieCreate,
+    _admin: None = Depends(require_admin),
     controller: MovieController = Depends(get_movie_controller),
 ):
     return controller.create_movie(body)
@@ -75,6 +85,7 @@ def create_movie(
 def update_movie(
     movie_id: str = Path(..., description="ID số nguyên dương của bộ phim cần cập nhật", examples=["1"]),
     body: MovieUpdate = ...,
+    _admin: None = Depends(require_admin),
     controller: MovieController = Depends(get_movie_controller),
 ):
     return controller.update_movie(movie_id, body)
@@ -88,6 +99,7 @@ def update_movie(
 )
 def delete_movie(
     movie_id: str = Path(..., description="ID số nguyên dương của bộ phim cần xóa", examples=["1"]),
+    _admin: None = Depends(require_admin),
     controller: MovieController = Depends(get_movie_controller),
 ):
     return controller.delete_movie(movie_id)

@@ -13,3 +13,6 @@ DB_PATH = os.environ.get("DB_PATH", "./data/movie.db")
 
 # Biến riêng của service (URL service khác đọc từ env, KHÔNG hard-code rải rác trong source)
 JWT_SECRET = os.environ.get("JWT_SECRET", "")
+APP_ENV = os.environ.get("APP_ENV", "development").strip().lower()
+JWT_REQUIRED = os.environ.get("JWT_REQUIRED", "true" if APP_ENV == "production" else "false").strip().lower() in ("1", "true", "yes")
+INTERNAL_KEY = os.environ.get("INTERNAL_KEY", "")

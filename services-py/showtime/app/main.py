@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
 from app.core import config
+from app.core.jwt_auth import JwtAuthError
 from app.core.request_id import RequestIdMiddleware
 from app.services import close_http_client
 
@@ -67,6 +68,14 @@ async def _body_limit_middleware(request: Request, call_next):
 
 
 app.include_router(api_router)
+
+
+@app.exception_handler(JwtAuthError)
+async def jwt_auth_error_handler(_request: Request, exc: JwtAuthError) -> JSONResponse:
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"status": "error", "code": exc.code, "message": exc.message},
+    )
 
 
 @app.exception_handler(RequestValidationError)

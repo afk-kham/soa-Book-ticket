@@ -13,6 +13,8 @@ DB_PATH = os.environ.get("DB_PATH", "./data/user.db")
 
 # Biến riêng của service (URL service khác đọc từ env, KHÔNG hard-code rải rác trong source)
 JWT_SECRET = os.environ.get("JWT_SECRET", "")
+APP_ENV = os.environ.get("APP_ENV", "development").strip().lower()
+JWT_REQUIRED = os.environ.get("JWT_REQUIRED", "true" if APP_ENV == "production" else "false").strip().lower() in ("1", "true", "yes")
 NOTIFICATION_SERVICE_URL = os.environ.get("NOTIFICATION_SERVICE_URL", "http://notification:5006")
 INTERNAL_KEY = os.environ.get("INTERNAL_KEY", "")
 OTP_DEBUG = os.environ.get("OTP_DEBUG", "false").strip().lower() in ("1", "true", "yes")

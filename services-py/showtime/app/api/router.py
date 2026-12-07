@@ -1,11 +1,20 @@
 """HTTP routes for the Showtime API."""
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 
 from app import controllers
 from app.core import config
+from app.core.jwt_auth import is_internal_request, verify_authorization_header
 
 api_router = APIRouter()
+
+
+def require_admin(request: Request) -> None:
+    if not config.JWT_REQUIRED:
+        return
+    if is_internal_request(request.headers.get("x-internal-key")):
+        return
+    verify_authorization_header(request.headers.get("authorization"), required_role="ADMIN")
 
 
 @api_router.get("/health")
@@ -30,17 +39,17 @@ def get_showtime(showtime_id: int):
 
 
 @api_router.post("/api/showtimes", status_code=201)
-async def create_showtime(request: Request):
+async def create_showtime(request: Request, _admin: None = Depends(require_admin)):
     return await controllers.create_showtime(request)
 
 
 @api_router.put("/api/showtimes/{showtime_id}")
-async def update_showtime(showtime_id: int, request: Request):
+async def update_showtime(showtime_id: int, request: Request, _admin: None = Depends(require_admin)):
     return await controllers.update_showtime(showtime_id, request)
 
 
 @api_router.delete("/api/showtimes/{showtime_id}")
-def delete_showtime(showtime_id: int):
+def delete_showtime(showtime_id: int, _admin: None = Depends(require_admin)):
     return controllers.delete_showtime(showtime_id)
 
 
