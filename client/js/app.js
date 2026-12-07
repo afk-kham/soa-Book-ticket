@@ -1650,6 +1650,7 @@
     var qrValid = isPublicQrUrlValid(basePublic);
     var settled = false;
 
+    var selectedMethod = "BANK_TRANSFER";
     var qrBlockHtml = qrValid
       ? '<div class="d-flex flex-column flex-md-row gap-4 align-items-center">' +
         '<div class="text-center">' +
@@ -1658,36 +1659,58 @@
         "</div>" +
         '<div class="flex-grow-1">' +
         '<ol class="howto small text-secondary ps-3 mb-3">' +
-        '<li class="mb-2"><b>Mở camera điện thoại</b> và quét mã QR bên cạnh.</li>' +
-        '<li class="mb-2"><b>Nhập mã xác nhận</b> gửi tới email của bạn.</li>' +
-        '<li class="mb-0">Bấm <b>Tôi đã thanh toán</b> trên điện thoại để nhận vé.</li>' +
+        '<li class="mb-2"><b>Mở camera điện thoại</b> và quét mã QR bên cạnh (hoặc bấm nút thanh toán trực tiếp bên dưới).</li>' +
+        '<li class="mb-2"><b>Nhập mã xác nhận (OTP)</b> gửi tới email của bạn.</li>' +
+        '<li class="mb-0">Bấm <b>Tôi đã thanh toán</b> để nhận vé điện tử ngay lập tức.</li>' +
         "</ol>" +
-        '<div class="pay-waiting-pill" id="payWaitStatus" aria-live="polite">' +
-        '<span class="spinner-border spinner-border-sm text-warning flex-shrink-0" role="status" aria-hidden="true"></span>' +
-        '<span id="payWaitText">Đang chờ bạn xác nhận thanh toán trên điện thoại…</span>' +
-        "</div>" +
-        '<div class="mt-3 d-none d-md-block">' +
-        '<a href="' + esc(confirmPath) + '" class="btn btn-outline-warning btn-sm"><i class="bi bi-phone me-1"></i>Thanh toán ngay trên thiết bị này</a>' +
-        "</div>" +
-        "</div>" +
-        "</div>"
-      : '<div class="alert alert-warning mb-3"><i class="bi bi-exclamation-circle me-2"></i>Chưa thể tạo mã thanh toán lúc này, vui lòng thử lại hoặc liên hệ hỗ trợ.</div>' +
-        '<div class="pay-waiting-pill" id="payWaitStatus" aria-live="polite">' +
+        '<div class="pay-waiting-pill mb-3" id="payWaitStatus" aria-live="polite">' +
         '<span class="spinner-border spinner-border-sm text-warning flex-shrink-0" role="status" aria-hidden="true"></span>' +
         '<span id="payWaitText">Đang chờ xác nhận thanh toán…</span>' +
-        "</div>";
+        "</div>" +
+        '<a href="' + esc(confirmPath) + '" class="btn btn-primary btn-lg w-100 fw-bold"><i class="bi bi-check2-circle me-2"></i>Thanh toán ngay trên thiết bị này</a>' +
+        "</div>" +
+        "</div>"
+      : '<div class="alert alert-info mb-3"><i class="bi bi-info-circle me-2"></i>Bấm nút bên dưới để nhập mã OTP email và xác nhận thanh toán trực tiếp trên thiết bị này.</div>' +
+        '<a href="' + esc(confirmPath) + '" class="btn btn-primary btn-lg w-100 fw-bold"><i class="bi bi-check2-circle me-2"></i>Thanh toán ngay trên thiết bị này</a>';
+
+    var vnpayBlockHtml =
+      '<div class="p-3 rounded border border-secondary-subtle mb-3">' +
+        '<div class="fw-semibold mb-1"><i class="bi bi-credit-card-2-front text-warning me-2"></i>Cổng thanh toán VNPAY Sandbox</div>' +
+        '<p class="small text-secondary mb-3">Bạn sẽ được chuyển sang trang VNPAY Sandbox để thanh toán thử bằng thẻ demo (NCB <code>9704198526191432198</code>), sau đó tự động quay lại nhận vé.</p>' +
+        '<div id="vnpayErr" class="mb-2"></div>' +
+        '<button type="button" class="btn btn-primary btn-lg w-100 fw-bold" id="btnVnpayGo"><i class="bi bi-box-arrow-up-right me-2"></i>Tiếp tục tới VNPAY Sandbox</button>' +
+      "</div>";
+
+    var methodTabsHtml =
+      '<div class="row g-2 mb-4" role="radiogroup" aria-label="Chọn phương thức thanh toán">' +
+        '<div class="col-12 col-sm-6">' +
+          '<button type="button" class="btn w-100 text-start p-3 border method-pick active" data-method="BANK_TRANSFER" aria-checked="true" role="radio">' +
+            '<div class="fw-bold"><i class="bi bi-qr-code-scan text-warning me-2"></i>QR chuyển khoản (OTP)</div>' +
+            '<div class="small text-secondary mt-1">Quét QR hoặc xác nhận OTP email ngay tại đây</div>' +
+          "</button>" +
+        "</div>" +
+        '<div class="col-12 col-sm-6">' +
+          '<button type="button" class="btn w-100 text-start p-3 border method-pick" data-method="VNPAY" aria-checked="false" role="radio">' +
+            '<div class="fw-bold"><i class="bi bi-credit-card text-warning me-2"></i>VNPAY Sandbox</div>' +
+            '<div class="small text-secondary mt-1">Chuyển sang cổng VNPAY thử nghiệm</div>' +
+          "</button>" +
+        "</div>" +
+      "</div>";
 
     show(
       back("#/my", "Vé của tôi") + steps(2) +
       '<div class="book pay booking-layout">' +
       '<div class="panel">' +
-      '<div class="panel-head d-flex justify-content-between align-items-center mb-3">' +
-      '<h1 class="fs-5 mb-0 fw-bold"><i class="bi bi-qr-code-scan text-warning me-2"></i>Quét mã để thanh toán</h1>' +
-      '<span class="badge bg-warning-subtle text-warning px-3 py-1 rounded-pill">Chờ thanh toán</span>' +
+      '<div class="panel-head d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">' +
+      '<div>' +
+        '<h1 class="fs-5 mb-1 fw-bold"><i class="bi bi-shield-check text-warning me-2"></i>Thanh toán đơn ' + esc(code(b)) + '</h1>' +
+        '<div class="small text-secondary">Số tiền cần thanh toán: <b class="text-warning">' + esc(vnd(b.totalPrice)) + '</b></div>' +
+      '</div>' +
+      '<span class="badge status-PENDING px-3 py-1 rounded-pill">Chờ thanh toán</span>' +
       "</div>" +
-      '<a href="' + esc(confirmPath) + '" class="btn btn-primary btn-lg w-100 mb-3 d-md-none fw-bold"><i class="bi bi-phone me-2"></i>Thanh toán ngay trên thiết bị này</a>' +
-      qrBlockHtml +
-      (qrValid ? "" : '<div class="mt-3 d-none d-md-block"><a href="' + esc(confirmPath) + '" class="btn btn-primary"><i class="bi bi-phone me-1"></i>Thanh toán ngay trên thiết bị này</a></div>') +
+      methodTabsHtml +
+      '<div id="payMethodQr">' + qrBlockHtml + "</div>" +
+      '<div id="payMethodVnpay" class="d-none">' + vnpayBlockHtml + "</div>" +
       "</div>" +
 
       '<aside class="panel summary order-summary-panel">' +
@@ -1709,6 +1732,45 @@
       "</aside>" +
       "</div>"
     );
+
+    $$(".method-pick").forEach(function (btn) {
+      btn.onclick = function () {
+        selectedMethod = btn.dataset.method;
+        $$(".method-pick").forEach(function (b2) {
+          var on = b2 === btn;
+          b2.classList.toggle("active", on);
+          b2.classList.toggle("border-warning", on);
+          b2.setAttribute("aria-checked", on ? "true" : "false");
+        });
+        $("#payMethodQr").classList.toggle("d-none", selectedMethod !== "BANK_TRANSFER");
+        $("#payMethodVnpay").classList.toggle("d-none", selectedMethod !== "VNPAY");
+      };
+    });
+    var firstPick = $(".method-pick.active");
+    if (firstPick) firstPick.classList.add("border-warning");
+
+    var vnpayBtn = $("#btnVnpayGo");
+    if (vnpayBtn) {
+      vnpayBtn.onclick = async function () {
+        var errBox = $("#vnpayErr");
+        if (errBox) errBox.innerHTML = "";
+        vnpayBtn.disabled = true;
+        var orig = vnpayBtn.innerHTML;
+        vnpayBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Đang chuyển tới VNPAY...';
+        try {
+          var res = await call("booking", "POST", "/api/booking/" + encodeURIComponent(id) + "/vnpay", { username: b.username });
+          if (res && res.paymentUrl) {
+            location.href = res.paymentUrl;
+            return;
+          }
+          throw new Error("Không nhận được liên kết VNPAY.");
+        } catch (ex) {
+          if (errBox) errBox.innerHTML = '<div class="alert alert-danger py-2 small mb-0">' + esc(ex.message) + "</div>";
+          vnpayBtn.disabled = false;
+          vnpayBtn.innerHTML = orig;
+        }
+      };
+    }
 
     $$(".summary [data-copy]").forEach(function (el) {
       el.onclick = function () { copy(el.dataset.copy, el.dataset.label); };

@@ -51,6 +51,7 @@ _HTTP_STATUS = {
     "EMAIL_REQUIRED": 400,
     "OTP_LOCKED": 429,
     "OTP_TOO_SOON": 429,
+    "VNPAY_NOT_CONFIGURED": 503,
 }
 
 
@@ -176,6 +177,17 @@ class BookingController:
             booking_id, body.username, _is_admin(claims), request.headers.get("authorization")
         )
         return success(200, OtpResponse(**result).model_dump(by_alias=True, exclude_none=True))
+
+    async def vnpay(self, request: Request, booking_id: int) -> EnvelopeResponse:
+        claims = _identity_for_booking(request, booking_id)
+        data = await _read_json(request)
+        if claims:
+            data["username"] = claims["sub"]
+        body = _validated(OtpBookingRequest, data)
+        result = await self._service.create_vnpay_url(
+            booking_id, body.username, _is_admin(claims), request.headers.get("authorization")
+        )
+        return success(201, result)
 
     async def cancel(self, request: Request, booking_id: int) -> EnvelopeResponse:
         claims = _identity(request)

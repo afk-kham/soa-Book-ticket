@@ -121,6 +121,19 @@ async def request_otp(
 
 
 @api_router.post(
+    "/api/booking/{booking_id:int}/vnpay",
+    status_code=201,
+    tags=["booking"],
+    summary="Tạo liên kết thanh toán VNPAY Sandbox cho đơn đang giữ ghế",
+    openapi_extra=_body(OtpBookingRequest),
+)
+async def create_vnpay(
+    request: Request, booking_id: int, controller: BookingController = Depends(get_booking_controller)
+):
+    return await controller.vnpay(request, booking_id)
+
+
+@api_router.post(
     "/api/booking/{booking_id:int}/cancel",
     tags=["booking"],
     summary="Hủy đơn đang giữ ghế (nhả ghế)",

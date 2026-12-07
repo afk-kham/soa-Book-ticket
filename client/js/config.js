@@ -40,15 +40,15 @@
   // Ảnh poster: trường "poster" của phim là URL, hoặc tên file trong thư mục này (thiếu .jpg/.png thì thử bản .svg cùng tên).
   window.POSTER_DIR = "img/posters/";
   window.PAYMENT_METHODS = [
-    { value: "BANK_TRANSFER", label: "Thanh toán qua QR", hint: "Quét một mã QR duy nhất bằng ứng dụng ngân hàng (VietQR) hoặc ví MoMo, VNPAY-QR", logo: "QR" }
+    { value: "BANK_TRANSFER", label: "QR chuyển khoản (OTP)", hint: "Quét mã QR hoặc xác nhận thanh toán kèm mã OTP gửi qua email", logo: "QR" },
+    { value: "VNPAY", label: "VNPAY Sandbox", hint: "Thanh toán thử qua cổng VNPAY Sandbox bằng thẻ/tài khoản demo", logo: "VNPAY" }
   ];
-  // Tài khoản nhận chuyển khoản (mã VietQR sinh từ đây). ĐÂY LÀ TÀI KHOẢN MẪU — thay bằng tài khoản thật của rạp khi triển khai.
-  // bin: mã ngân hàng theo NAPAS (970436 = Vietcombank, 970422 = MB, 970407 = Techcombank, 970415 = VietinBank...).
+  // Tài khoản nhận chuyển khoản mẫu dùng cho chế độ thử nghiệm đồ án.
   window.BANK_ACCOUNT = { bin: "970436", bank: "Vietcombank", account: "0000000000", holder: "CONG TY SOA CINEMA" };
   // true: môi trường thử nghiệm — chưa nối cổng thanh toán thật, người dùng bấm "Tôi đã thanh toán" để mô phỏng xác nhận.
   window.PAYMENT_SANDBOX = true;
-  // URL công khai dùng để tạo mã QR mở trang xác nhận thanh toán trên điện thoại
-  var DEFAULT_SANDBOX_URL = "https://conch-task-produce.ngrok-free.dev";
+  // URL công khai dùng để tạo mã QR mở trang xác nhận thanh toán (không hardcode domain ngrok; mặc định location.origin, ghi đè qua ?publicUrl= hoặc window.SOA_PUBLIC_URL)
+  var DEFAULT_SANDBOX_URL = (typeof window.SOA_PUBLIC_URL === "string" && isAllowedPublicUrl(window.SOA_PUBLIC_URL)) ? window.SOA_PUBLIC_URL.replace(/\/+$/, "") : "";
   var pubParam = (location.search.match(/[?&](?:publicUrl|sandbox)=([^&]+)/) || [])[1];
   var pubStored = "";
   try {

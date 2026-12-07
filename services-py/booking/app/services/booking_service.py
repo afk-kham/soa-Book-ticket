@@ -706,6 +706,46 @@ class BookingService:
             result["devOtp"] = otp
         return result
 
+    async def create_vnpay_url(
+        self, booking_id: int, username: str, is_admin: bool = False, authorization: str | None = None
+    ) -> dict:
+        """C5: Ủy quyền tạo link VNPAY Sandbox qua Booking (dùng số tiền & hạn giữ ghế chuẩn từ DB)."""
+        await self.expire_holds()
+        booking = self._owned(booking_id, username, is_admin)
+        if booking.status == PAID:
+            raise BookingError("ALREADY_PAID", f"Đơn #{booking_id} đã được thanh toán")
+        if booking.status == CANCELLED:
+            raise BookingError("BOOKING_CANCELLED", f"Đơn #{booking_id} đã hết hạn giữ ghế hoặc đã bị hủy")
+        starts_at = await self._showtime_start_for_booking(booking)
+        if starts_at is not None and starts_at <= clock.now():
+            raise BookingError("SHOWTIME_CLOSED", "Suất chiếu đã bắt đầu, không thể thanh toán")
+
+        created_dt = _starts_at(booking.created_at)
+        expires_at = clock.format_time(created_dt + timedelta(minutes=config.HOLD_MINUTES)) if created_dt else None
+        headers = {}
+        if authorization:
+            headers["Authorization"] = authorization.encode("latin-1")
+        if config.INTERNAL_KEY:
+            headers["X-Internal-Key"] = config.INTERNAL_KEY
+        payload = {"bookingId": booking.id, "amount": booking.total_price}
+        if expires_at:
+            payload["expiresAt"] = expires_at
+        reply = await self._upstream.send(
+            "POST",
+            f"{config.PAYMENT_SERVICE_URL.rstrip('/')}/api/payment/vnpay/create",
+            "Payment Service",
+            "PAYMENT_SERVICE_UNAVAILABLE",
+            json=payload,
+            headers=headers or None,
+        )
+        if reply.code == "VNPAY_NOT_CONFIGURED":
+            raise BookingError("VNPAY_NOT_CONFIGURED", reply.message or "Cổng thanh toán VNPAY Sandbox chưa được cấu hình")
+        if reply.code == "HOLD_EXPIRED":
+            raise BookingError("BOOKING_CANCELLED", reply.message or "Đơn đặt vé đã sắp hết thời gian giữ ghế")
+        if not reply.ok or not isinstance(reply.data, dict) or not reply.data.get("paymentUrl"):
+            raise BookingError("PAYMENT_SERVICE_ERROR", f"Không tạo được liên kết VNPAY ({self._reason(reply)})")
+        return reply.data
+
 
 def _mask_email(email: str) -> str:
     name, _, domain = email.partition("@")
