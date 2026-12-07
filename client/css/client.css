@@ -229,10 +229,19 @@
   color: var(--cinema-gold);
 }
 [data-bs-theme="light"] .indicator-bar {
-  background: rgba(15, 23, 42, 0.18);
+  background: transparent;
+}
+[data-bs-theme="light"] .indicator-bar::before {
+  background: rgba(15, 23, 42, 0.22);
 }
 [data-bs-theme="light"] .indicator-bar.active {
-  background: rgba(217, 119, 6, 0.35);
+  background: transparent;
+}
+[data-bs-theme="light"] .indicator-bar.active::before {
+  background: rgba(180, 83, 9, 0.3);
+}
+[data-bs-theme="light"] .text-warning {
+  color: #b45309 !important;
 }
 [data-bs-theme="light"] .detail-hero {
   background: linear-gradient(135deg, #fffbeb 0%, #f1f5f9 100%);
@@ -301,9 +310,16 @@
   color: var(--cinema-text) !important;
 }
 [data-bs-theme="light"] .soa-date-tab.active,
-[data-bs-theme="light"] .soa-date-tab.on {
-  background: var(--cinema-gold);
-  border-color: var(--cinema-gold);
+[data-bs-theme="light"] .soa-date-tab.on,
+[data-bs-theme="light"] .genre.on,
+[data-bs-theme="light"] .genre.active,
+[data-bs-theme="light"] .genre-pill.on,
+[data-bs-theme="light"] .genre-pill.active,
+[data-bs-theme="light"] .soa-step.active .soa-step-num,
+[data-bs-theme="light"] .steps .step.on i,
+[data-bs-theme="light"] .confirm-step.active {
+  background: #f5b301 !important;
+  border-color: #d97706 !important;
   color: #0b0d12 !important;
 }
 [data-bs-theme="light"] .soa-date-tab.active b,
