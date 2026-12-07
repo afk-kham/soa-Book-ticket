@@ -981,7 +981,7 @@ body.admin-locked .main {
   .sidebar.collapsed h1 span:last-child,
   .sidebar.collapsed .group,
   .sidebar.collapsed .lbl { display: block; }
-  .sidebar.collapsed .side-foot { display: flex; }
+  .sidebar.collapsed .side-foot { display: block; }
   .sidebar.collapsed a { justify-content: flex-start; padding: 10px 12px; }
   .sidebar.collapsed a .dot { position: static; }
   .main { padding: 20px 16px 40px; }
