@@ -1,14 +1,31 @@
-# Docker Compose cho 6 service Python/FastAPI (khung). Chạy trong thư mục services-py/:
+# Docker Compose cho 6 service Python/FastAPI. Chạy trong thư mục services-py/:
 #   cp .env.example .env   (tùy chọn)  &&  docker compose up --build
-# Cổng PUBLISH ra máy host = cổng cố định của hợp đồng (Admin/Client gọi http://<host>:5001..5006 từ TRÌNH DUYỆT).
+# Production (không mở cổng backend 5001..5006, tắt ngrok):
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 # Giữa các container gọi nhau bằng TÊN SERVICE + CỔNG NỘI BỘ (vd http://movie:5001), không qua localhost.
 # Không dùng depends_on giữa các service nghiệp vụ: SOA yêu cầu mỗi service chạy/dừng độc lập.
 name: soa-book-ticket-py
 
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-backend-security: &backend-security
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  mem_limit: 256m
+  cpus: "0.5"
+  logging: *default-logging
+
 services:
   movie:
+    <<: *backend-security
     build: ./movie
-    image: soa-movie:scaffold
+    image: soa-movie:${IMAGE_TAG:-dev}
     container_name: soa-movie
     restart: unless-stopped
     ports:
@@ -17,12 +34,17 @@ services:
       PORT: "5001"
       DB_PATH: /data/movie.db
       JWT_SECRET: ${JWT_SECRET:-}
+      JWT_REQUIRED: "${JWT_REQUIRED:-true}"
+      INTERNAL_KEY: ${INTERNAL_KEY:-}
+      APP_ENV: "${APP_ENV:-development}"
+      CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:8000,http://localhost:8080,http://localhost:8081,http://127.0.0.1:8000,http://127.0.0.1:8080,http://127.0.0.1:8081}"
     volumes:
       - ./movie/data:/data  # SQLite của riêng movie
 
   showtime:
+    <<: *backend-security
     build: ./showtime
-    image: soa-showtime:scaffold
+    image: soa-showtime:${IMAGE_TAG:-dev}
     container_name: soa-showtime
     restart: unless-stopped
     ports:
@@ -35,12 +57,17 @@ services:
       AUTO_SCHEDULE_DAYS: "${AUTO_SCHEDULE_DAYS:-7}"
       APP_TIMEZONE: "${APP_TIMEZONE:-Asia/Ho_Chi_Minh}"
       JWT_SECRET: ${JWT_SECRET:-}
+      JWT_REQUIRED: "${JWT_REQUIRED:-true}"
+      INTERNAL_KEY: ${INTERNAL_KEY:-}
+      APP_ENV: "${APP_ENV:-development}"
+      CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:8000,http://localhost:8080,http://localhost:8081,http://127.0.0.1:8000,http://127.0.0.1:8080,http://127.0.0.1:8081}"
     volumes:
       - ./showtime/data:/data  # SQLite của riêng showtime
 
   user:
+    <<: *backend-security
     build: ./user
-    image: soa-user:scaffold
+    image: soa-user:${IMAGE_TAG:-dev}
     container_name: soa-user
     restart: unless-stopped
     ports:
@@ -49,15 +76,19 @@ services:
       PORT: "5003"
       DB_PATH: /data/user.db
       JWT_SECRET: ${JWT_SECRET:-}
+      JWT_REQUIRED: "${JWT_REQUIRED:-true}"
       NOTIFICATION_SERVICE_URL: http://notification:5006
       INTERNAL_KEY: ${INTERNAL_KEY:-}
       OTP_DEBUG: "${OTP_DEBUG:-false}"
+      APP_ENV: "${APP_ENV:-development}"
+      CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:8000,http://localhost:8080,http://localhost:8081,http://127.0.0.1:8000,http://127.0.0.1:8080,http://127.0.0.1:8081}"
     volumes:
       - ./user/data:/data  # SQLite của riêng user
 
   booking:
+    <<: *backend-security
     build: ./booking
-    image: soa-booking:scaffold
+    image: soa-booking:${IMAGE_TAG:-dev}
     container_name: soa-booking
     restart: unless-stopped
     ports:
@@ -78,12 +109,15 @@ services:
       INTERNAL_KEY: ${INTERNAL_KEY:-}
       OTP_REQUIRED: "${OTP_REQUIRED:-true}"  # thanh toán cần OTP qua email
       OTP_DEBUG: "${OTP_DEBUG:-false}"  # tắt trả devOtp mặc định; chỉ bật tạm khi kiểm thử cục bộ
+      APP_ENV: "${APP_ENV:-development}"
+      CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:8000,http://localhost:8080,http://localhost:8081,http://127.0.0.1:8000,http://127.0.0.1:8080,http://127.0.0.1:8081}"
     volumes:
       - ./booking/data:/data  # SQLite của riêng booking
 
   payment:
+    <<: *backend-security
     build: ./payment
-    image: soa-payment:scaffold
+    image: soa-payment:${IMAGE_TAG:-dev}
     container_name: soa-payment
     restart: unless-stopped
     ports:
@@ -101,12 +135,15 @@ services:
       VNPAY_URL: ${VNPAY_URL:-https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
       VNPAY_RETURN_URL: ${VNPAY_RETURN_URL:-}
       CLIENT_URL: ${CLIENT_URL:-http://localhost:8080}
+      APP_ENV: "${APP_ENV:-development}"
+      CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:8000,http://localhost:8080,http://localhost:8081,http://127.0.0.1:8000,http://127.0.0.1:8080,http://127.0.0.1:8081}"
     volumes:
       - ./payment/data:/data  # SQLite của riêng payment
 
   notification:
+    <<: *backend-security
     build: ./notification
-    image: soa-notification:scaffold
+    image: soa-notification:${IMAGE_TAG:-dev}
     container_name: soa-notification
     restart: unless-stopped
     ports:
@@ -115,6 +152,7 @@ services:
       PORT: "5006"
       DB_PATH: /data/notification.db
       JWT_SECRET: ${JWT_SECRET:-}
+      JWT_REQUIRED: "${JWT_REQUIRED:-true}"
       INTERNAL_KEY: ${INTERNAL_KEY:-}
       SMTP_HOST: ${SMTP_HOST:-}  # để trống = giả lập; điền để gửi email thật
       SMTP_PORT: "${SMTP_PORT:-587}"
@@ -122,6 +160,8 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
       SMTP_TIMEOUT: "${SMTP_TIMEOUT:-12}"
+      APP_ENV: "${APP_ENV:-development}"
+      CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:8000,http://localhost:8080,http://localhost:8081,http://127.0.0.1:8000,http://127.0.0.1:8080,http://127.0.0.1:8081}"
     volumes:
       - ./notification/data:/data  # SQLite của riêng notification
 
@@ -132,6 +172,9 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    mem_limit: 128m
+    cpus: "0.5"
+    logging: *default-logging
     ports:
       - "${GATEWAY_HOST_PORT:-8000}:8000"  # một địa chỉ vào: http://localhost:8000/api/...
     volumes:
@@ -139,7 +182,7 @@ services:
       - ../client:/usr/share/nginx/client:ro
 
   ngrok:
-    image: ngrok/ngrok:latest
+    image: ngrok/ngrok:3-alpine
     container_name: soa-ngrok
     profiles: ["ngrok"]
     restart: unless-stopped
@@ -150,6 +193,9 @@ services:
       - "127.0.0.1:4040:4040"  # Giao diện kiểm tra URL ngrok: http://localhost:4040
     security_opt:
       - no-new-privileges:true
+    mem_limit: 128m
+    cpus: "0.25"
+    logging: *default-logging
 
   client:
     image: nginx:1.27-alpine
@@ -157,6 +203,9 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    mem_limit: 128m
+    cpus: "0.25"
+    logging: *default-logging
     ports:
       - "${CLIENT_HOST_PORT:-8080}:80"  # http://localhost:8080 (thêm ?gateway=http://localhost:8000 để gọi qua Gateway)
     volumes:
@@ -168,9 +217,12 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    mem_limit: 128m
+    cpus: "0.25"
+    logging: *default-logging
     ports:
       - "${ADMIN_HOST_PORT:-8081}:80"  # http://localhost:8081
     volumes:
       - ../admin:/usr/share/nginx/html:ro
 
-# Dữ liệu SQLite của 6 service được mount trực tiếp từ ./<service>/data:/data 
+# Dữ liệu SQLite của 6 service được mount trực tiếp từ ./<service>/data:/data

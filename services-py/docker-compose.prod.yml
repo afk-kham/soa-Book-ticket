@@ -1,0 +1,49 @@
+# Override cho môi trường Production / Bảo vệ đồ án chuẩn hóa:
+#   cd services-py
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# - Không publish trực tiếp các cổng backend 5001..5006 ra host (mọi lưu lượng đi qua API Gateway).
+# - Tắt hoàn toàn ngrok.
+# - Bật APP_ENV=production & JWT_REQUIRED=true (fail-closed nếu thiếu JWT_SECRET/INTERNAL_KEY).
+
+services:
+  movie:
+    ports: !reset []
+    environment:
+      APP_ENV: "production"
+      JWT_REQUIRED: "true"
+
+  showtime:
+    ports: !reset []
+    environment:
+      APP_ENV: "production"
+      JWT_REQUIRED: "true"
+
+  user:
+    ports: !reset []
+    environment:
+      APP_ENV: "production"
+      JWT_REQUIRED: "true"
+      OTP_DEBUG: "false"
+
+  booking:
+    ports: !reset []
+    environment:
+      APP_ENV: "production"
+      JWT_REQUIRED: "true"
+      OTP_DEBUG: "false"
+
+  payment:
+    ports: !reset []
+    environment:
+      APP_ENV: "production"
+      JWT_REQUIRED: "true"
+
+  notification:
+    ports: !reset []
+    environment:
+      APP_ENV: "production"
+      JWT_REQUIRED: "true"
+
+  ngrok:
+    profiles: ["disabled-in-prod"]
+    ports: !reset []
