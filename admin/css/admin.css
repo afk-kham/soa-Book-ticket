@@ -7,6 +7,7 @@
 :root,
 [data-bs-theme="dark"] {
   --cinema-bg: #0a0c13;
+  --cinema-surface: #111520;
   --cinema-surface-1: #111520;
   --cinema-surface-2: #181e2d;
   --cinema-surface-3: #22293c;
@@ -28,6 +29,7 @@
   --cinema-err: #ef4444;
   --cinema-err-soft: rgba(239, 68, 68, 0.15);
 
+  --side-w: 256px;
   --side: #0b0e17;
   --side-2: #141928;
   --side-text: #94a3b8;
@@ -51,6 +53,7 @@
 
 [data-bs-theme="light"] {
   --cinema-bg: #f1f5f9;
+  --cinema-surface: #ffffff;
   --cinema-surface-1: #ffffff;
   --cinema-surface-2: #f8fafc;
   --cinema-surface-3: #e2e8f0;
