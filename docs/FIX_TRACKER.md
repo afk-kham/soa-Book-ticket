@@ -92,12 +92,12 @@
 | T2 | CI job chạy `docker compose` qua Gateway với `JWT_REQUIRED=true` + `INTERNAL_KEY` (smoke + RBAC + `--expect-down` + `test_e2e.py`) | DONE | Updated `run_tests.py` (`--jwt`, RBAC checks), `test_e2e.py` (JWT+OTP+BANK_TRANSFER), added `gateway-rbac-e2e` job in `.github/workflows/ci.yml` (`T2_OK`) | `d72d225` |
 | T3 | E2E Playwright (hoặc script E2E tự động) cho 2 luồng Khách và Admin | DONE | Added `tests/e2e/test_customer_and_admin_flows.py` (Customer + Admin CRUD + Playwright UI smoke; 3 tests collected) | `c810b13` |
 | T4 | Script test tranh chấp ghế 50–100 request đồng thời (đúng 1 thắng, còn lại 409, 0 lỗi 5xx DB locked) | DONE | `python tests/load/test_seat_race.py --concurrency 60`: 201=1, 409 SEAT_TAKEN=59, 5xx=0 in 0.37s | `816a6f4` |
-| T5 | Thêm coverage report trong CI | DONE | Added `pytest-cov` (`--cov=app`, XML + term-missing) + artifact upload in `.github/workflows/ci.yml` (`T5_COV_OK`) | `T5_COMMIT` |
+| T5 | Thêm coverage report trong CI | DONE | Added `pytest-cov` (`--cov=app`, XML + term-missing) + artifact upload in `.github/workflows/ci.yml` (`T5_COV_OK`) | `8ada38a` |
 
 ### Luồng người dùng
 | ID | Mô tả | Trạng thái | Bằng chứng kiểm chứng | Commit |
 |---|---|---|---|---|
-| F1 | Cho xem sơ đồ ghế khi chưa đăng nhập; chỉ yêu cầu đăng nhập khi bấm "Giữ ghế & thanh toán" | TODO | — | — |
+| F1 | Cho xem sơ đồ ghế khi chưa đăng nhập; chỉ yêu cầu đăng nhập khi bấm "Giữ ghế & thanh toán" | DONE | Removed eager `needLogin()` in `book()`, deferred login to `#hold` with `sessionStorage` seat draft restoration (`F1_OK`) | `F1_COMMIT` |
 | F2 | Gộp `#/pay` & `#/confirm-pay` (hoặc tự gửi OTP khi vào), resend 30s, email che, đồng hồ giữ ghế rõ | TODO | — | — |
 | F3 | Đăng ký: đánh dấu `*` bắt buộc, thêm xác nhận mật khẩu; Đăng xuất hỏi xác nhận khi `_accountDirty` | TODO | — | — |
 | F4 | Quên mật khẩu qua OTP email (hoặc ghi rõ ngoài phạm vi nếu không phù hợp) | TODO | — | — |

@@ -1320,7 +1320,6 @@
      CHỌN GHẾ (SƠ ĐỒ 6 HÀNG X 10 CỘT, LIVE UPDATE 5S, TỰ BỎ CHỌN NẾU BỊ ĐẶT)
   ============================================================================= */
   async function book(movieId, stId, notice) {
-    if (needLogin()) return;
     var alive = current();
     var backLink = back("#/movie/" + esc(movieId), "Đổi suất chiếu");
 
@@ -1343,7 +1342,7 @@
 
     var extra = await Promise.all([
       soft("movie", "/api/movies/" + encodeURIComponent(movieId), null),
-      soft("booking", "/api/booking?status=PENDING&username=" + encodeURIComponent(user.username), [])
+      user ? soft("booking", "/api/booking?status=PENDING&username=" + encodeURIComponent(user.username), []) : Promise.resolve([])
     ]);
 
     if (!alive()) return;
@@ -1357,7 +1356,16 @@
       return;
     }
 
+    var seatDraftKey = "soa.pendingSeats." + String(stId);
     var picked = [], w = when(st.time);
+    try {
+      var savedDraft = JSON.parse(sessionStorage.getItem(seatDraftKey) || "[]");
+      if (Array.isArray(savedDraft)) {
+        picked = savedDraft.filter(function (c) {
+          return typeof c === "string" && taken.indexOf(c) < 0;
+        }).slice(0, MAP.maxSeats);
+      }
+    } catch (e) {}
 
     // Sơ đồ phòng chiếu
     var hall = "";
@@ -1424,9 +1432,9 @@
       '<div id="err">' + (notice ? '<div class="alert alert-danger py-2 px-3 small mb-3">⚠ ' + esc(notice) + "</div>" : "") + "</div>" +
 
       '<button class="btn btn-primary btn-lg w-100 py-3 font-weight-bold" id="hold" disabled>' +
-      '<i class="bi bi-lock-fill me-1"></i> Giữ ghế &amp; thanh toán' +
+      '<i class="bi bi-lock-fill me-1"></i> ' + (user ? 'Giữ ghế &amp; thanh toán' : 'Đăng nhập để giữ ghế &amp; thanh toán') +
       "</button>" +
-      '<p class="text-secondary small text-center mt-2 mb-0">Ghế được giữ 10 phút để bạn hoàn tất thanh toán.</p>' +
+      '<p class="text-secondary small text-center mt-2 mb-0">' + (user ? 'Ghế được giữ 10 phút để bạn hoàn tất thanh toán.' : 'Bạn có thể chọn ghế trước — hệ thống sẽ lưu ghế khi bạn đăng nhập.') + '</p>' +
       "</aside>" +
       "</div>"
     );
@@ -1491,6 +1499,11 @@
     }
 
     $("#hold").onclick = async function () {
+      if (!user) {
+        try { sessionStorage.setItem(seatDraftKey, JSON.stringify(picked)); } catch (e) {}
+        needLogin("#/book/" + encodeURIComponent(movieId) + "/" + encodeURIComponent(stId));
+        return;
+      }
       var btn = this;
       btn.disabled = true;
       btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span> Đang giữ ghế...';
@@ -1505,6 +1518,7 @@
           seats: picked,
           payNow: false
         }, undefined, { "Idempotency-Key": idemKey });
+        try { sessionStorage.removeItem(seatDraftKey); } catch (e) {}
         var actualUnit = unitPriceOf(r);
         if (st && st.price && (actualUnit !== Number(st.price) || Number(r.totalPrice) !== picked.length * Number(st.price))) {
           sessionStorage.setItem("soa.priceNotice", "Giá vé suất chiếu đã được cập nhật thành " + money(actualUnit) + " / ghế theo hệ thống.");
