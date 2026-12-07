@@ -1044,8 +1044,60 @@
     }).join("") + "</dl>";
   }
 
+  var _adminVnFmt = (typeof Intl !== "undefined" && Intl.DateTimeFormat)
+    ? new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Ho_Chi_Minh",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false
+      })
+    : null;
+
+  function parseVnDate(t) {
+    if (t instanceof Date) return isNaN(t.getTime()) ? null : t;
+    var s = String(t || "").trim();
+    if (!s) return null;
+    if (/(Z|[+-]\d{2}:?\d{2})$/i.test(s)) {
+      var dIso = new Date(s.replace(" ", "T"));
+      return isNaN(dIso.getTime()) ? null : dIso;
+    }
+    var m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+    if (!m) return null;
+    var dVn = new Date(m[1] + "-" + m[2] + "-" + m[3] + "T" + (m[4] || "00") + ":" + (m[5] || "00") + ":" + (m[6] || "00") + "+07:00");
+    return isNaN(dVn.getTime()) ? null : dVn;
+  }
+
+  function vnYmd(t) {
+    var d = parseVnDate(t);
+    if (!d) return "";
+    if (_adminVnFmt) {
+      var map = {};
+      _adminVnFmt.formatToParts(d).forEach(function (p) { map[p.type] = p.value; });
+      return map.year + "-" + map.month + "-" + map.day;
+    }
+    var s = new Date(d.getTime() + 7 * 3600 * 1000);
+    return s.getUTCFullYear() + "-" + ("0" + (s.getUTCMonth() + 1)).slice(-2) + "-" + ("0" + s.getUTCDate()).slice(-2);
+  }
+
   function fmtTime(t) {
-    return esc(String(t || "").replace("T", " ").replace(/\.\d+Z?$/, "").replace(/Z$/, ""));
+    var raw = String(t || "").trim();
+    if (!raw) return "";
+    var d = parseVnDate(raw);
+    if (!d) return esc(raw);
+    if (_adminVnFmt) {
+      var map = {};
+      _adminVnFmt.formatToParts(d).forEach(function (p) { map[p.type] = p.value; });
+      var hh = map.hour === "24" ? "00" : map.hour;
+      return esc(map.year + "-" + map.month + "-" + map.day + " " + hh + ":" + map.minute + (raw.length > 16 ? ":" + map.second : ""));
+    }
+    var s = new Date(d.getTime() + 7 * 3600 * 1000);
+    var base = s.getUTCFullYear() + "-" + ("0" + (s.getUTCMonth() + 1)).slice(-2) + "-" + ("0" + s.getUTCDate()).slice(-2) +
+      " " + ("0" + s.getUTCHours()).slice(-2) + ":" + ("0" + s.getUTCMinutes()).slice(-2);
+    return esc(raw.length > 16 ? base + ":" + ("0" + s.getUTCSeconds()).slice(-2) : base);
   }
 
   function crudPage(cfg) {
@@ -1146,6 +1198,8 @@
     formatVND: formatVND,
     badge: badge,
     fmtTime: fmtTime,
+    parseVnDate: parseVnDate,
+    vnYmd: vnYmd,
     showError: showError,
     clearError: clearError,
     openTrailer: openTrailer

@@ -65,7 +65,7 @@ var page = Admin.crudPage({
       label: "Phim",
       render: function (r) {
         var m = movieObjects[r.movieId] || { title: movies[r.movieId] || "(không rõ)" };
-        var isPast = new Date(String(r.time).replace(" ", "T")) < new Date();
+        var isPast = (Admin.parseVnDate(r.time) || new Date(0)) < new Date();
         return '<span class="cell-movie">' + Admin.poster(m) +
           "<div><b>" + Admin.esc(m.title) + "</b><br><small class='" + (isPast ? "text-secondary" : "text-success") + "'>" +
           (isPast ? "Đã chiếu" : "Sắp chiếu") + "</small></div></span>";
@@ -131,8 +131,8 @@ var page = Admin.crudPage({
     if (!d.movieId || !Number(d.movieId)) {
       throw new Error("Vui lòng chọn phim (hoặc kiểm tra kết nối danh mục phim rồi bấm Làm mới).");
     }
-    var dt = new Date(d.time);
-    if (isNaN(dt.getTime())) {
+    var dt = Admin.parseVnDate(d.time);
+    if (!dt || isNaN(dt.getTime())) {
       throw new Error("Giờ chiếu không đúng định dạng ngày giờ.");
     }
     var origTime = row ? String(row.time).replace(" ", "T").slice(0, 16) : "";
@@ -144,7 +144,7 @@ var page = Admin.crudPage({
     var reqTime = dt.getTime();
     var checkList = Array.isArray(allShowtimes) ? allShowtimes : (rows || []);
     var conflict = checkList.find(function (s) {
-      var sTime = new Date(String(s.time).replace(" ", "T")).getTime();
+      var sTime = (Admin.parseVnDate(s.time) || new Date(0)).getTime();
       return s.cinema.trim().toLowerCase() === d.cinema.trim().toLowerCase() &&
              s.room.trim().toLowerCase() === d.room.trim().toLowerCase() &&
              Math.abs(sTime - reqTime) < 2 * 3600 * 1000 &&

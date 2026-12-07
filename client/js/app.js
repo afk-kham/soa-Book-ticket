@@ -219,24 +219,80 @@
     return (list || []).map(enrichMovie);
   }
 
-  /* ---------- Thời gian & định dạng ---------- */
+  /* ---------- Thời gian & định dạng (chuẩn múi giờ Asia/Ho_Chi_Minh) ---------- */
+  var VN_TZ = "Asia/Ho_Chi_Minh";
+  var _vnFmt = (typeof Intl !== "undefined" && Intl.DateTimeFormat)
+    ? new Intl.DateTimeFormat("en-GB", {
+        timeZone: VN_TZ,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        weekday: "short",
+        hour12: false
+      })
+    : null;
+  var _DOW_MAP = { Sun: "CN", Mon: "T2", Tue: "T3", Wed: "T4", Thu: "T5", Fri: "T6", Sat: "T7" };
+
   function toDate(t) {
-    var m = String(t || "").match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/);
-    return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)) : null;
+    if (t instanceof Date) return isNaN(t.getTime()) ? null : t;
+    var s = String(t || "").trim();
+    if (!s) return null;
+    if (/(Z|[+-]\d{2}:?\d{2})$/i.test(s)) {
+      var dIso = new Date(s.replace(" ", "T"));
+      return isNaN(dIso.getTime()) ? null : dIso;
+    }
+    var m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+    if (!m) return null;
+    var isoVn = m[1] + "-" + m[2] + "-" + m[3] + "T" + (m[4] || "00") + ":" + (m[5] || "00") + ":" + (m[6] || "00") + "+07:00";
+    var dVn = new Date(isoVn);
+    return isNaN(dVn.getTime()) ? null : dVn;
+  }
+  function _vnParts(d) {
+    if (!_vnFmt) {
+      var shifted = new Date(d.getTime() + 7 * 3600 * 1000);
+      return {
+        year: String(shifted.getUTCFullYear()),
+        month: ("0" + (shifted.getUTCMonth() + 1)).slice(-2),
+        day: ("0" + shifted.getUTCDate()).slice(-2),
+        hour: ("0" + shifted.getUTCHours()).slice(-2),
+        minute: ("0" + shifted.getUTCMinutes()).slice(-2),
+        dow: DOW[shifted.getUTCDay()]
+      };
+    }
+    var map = {};
+    _vnFmt.formatToParts(d).forEach(function (p) { map[p.type] = p.value; });
+    var hh = map.hour === "24" ? "00" : map.hour;
+    return {
+      year: map.year,
+      month: map.month,
+      day: map.day,
+      hour: hh,
+      minute: map.minute,
+      dow: _DOW_MAP[map.weekday] || DOW[d.getDay()]
+    };
   }
   function ymd(d) {
-    return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+    var dt = toDate(d);
+    if (!dt) return "";
+    var p = _vnParts(dt);
+    return p.year + "-" + p.month + "-" + p.day;
   }
   function when(t) {
     var d = toDate(t);
     if (!d) return { date: "", hm: String(t || ""), dm: "", dow: "", full: String(t || "") };
-    var hm = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
-    var dm = ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2);
-    return { date: ymd(d), hm: hm, dm: dm, dow: DOW[d.getDay()], full: hm + " · " + DOW[d.getDay()] + ", " + dm + "/" + d.getFullYear() };
+    var p = _vnParts(d);
+    var hm = p.hour + ":" + p.minute;
+    var dm = p.day + "/" + p.month;
+    return { date: p.year + "-" + p.month + "-" + p.day, hm: hm, dm: dm, dow: p.dow, full: hm + " · " + p.dow + ", " + dm + "/" + p.year };
   }
   function dayLabel(dateStr) {
-    var today = ymd(new Date()), t = new Date(); t.setDate(t.getDate() + 1);
-    return dateStr === today ? "Hôm nay" : dateStr === ymd(t) ? "Ngày mai" : when(dateStr + " 00:00").dow;
+    var nowMs = Date.now();
+    var today = ymd(new Date(nowMs));
+    var tomorrow = ymd(new Date(nowMs + 86400000));
+    return dateStr === today ? "Hôm nay" : dateStr === tomorrow ? "Ngày mai" : when(dateStr + " 00:00").dow;
   }
   function upcoming(s) { var d = toDate(s.time); return d && d > new Date(); }
   function mmss(ms) {

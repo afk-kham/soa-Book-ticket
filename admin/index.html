@@ -137,7 +137,7 @@ function renderAreaChart(bks) {
   var paid = bks.filter(function (b) { return b.status === "PAID"; });
   var byDay = {};
   paid.forEach(function (b) {
-    var day = String(b.createdAt || "").slice(0, 10);
+    var day = Admin.vnYmd(b.createdAt);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
     if (!byDay[day]) byDay[day] = { rev: 0, cnt: 0 };
     byDay[day].rev += Number(b.totalPrice || 0);
@@ -146,18 +146,14 @@ function renderAreaChart(bks) {
 
   var labels = [];
   if (chartDays > 0) {
-    var today = new Date();
+    var nowMs = Date.now();
     for (var i = chartDays - 1; i >= 0; i--) {
-      var d = new Date(today);
-      d.setDate(today.getDate() - i);
-      var key = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
-      labels.push(key);
+      labels.push(Admin.vnYmd(new Date(nowMs - i * 86400000)));
     }
   } else {
     labels = Object.keys(byDay).sort();
     if (!labels.length) {
-      var now = new Date();
-      labels = [now.getFullYear() + "-" + ("0" + (now.getMonth() + 1)).slice(-2) + "-" + ("0" + now.getDate()).slice(-2)];
+      labels = [Admin.vnYmd(new Date())];
     }
   }
 
