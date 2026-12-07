@@ -1098,6 +1098,7 @@ main#view {
   height: 44px;
   border-radius: 50%;
   background: rgba(18, 22, 34, 0.75);
+  -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   border: 1px solid var(--cinema-border-light);
   color: #fff;
@@ -1269,6 +1270,7 @@ main#view {
   top: 10px;
   left: 10px;
   z-index: 5;
+  -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   border: 1px solid rgba(255, 255, 255, 0.25);
@@ -1465,6 +1467,7 @@ button:focus-visible {
   right: 10px;
   z-index: 5;
   background: rgba(10, 12, 19, 0.85);
+  -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   border: 1px solid var(--cinema-border-light);
   color: var(--cinema-gold);
@@ -2828,6 +2831,7 @@ html, body {
 .reg-toc-box {
   position: sticky;
   top: calc(var(--soa-nav-h, 62px) + 1rem);
+  max-height: calc(100vh - var(--soa-nav-h, 62px) - 1.5rem);
   max-height: calc(100dvh - var(--soa-nav-h, 62px) - 1.5rem);
   overflow-y: auto;
   overscroll-behavior: contain;

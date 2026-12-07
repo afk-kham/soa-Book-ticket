@@ -228,6 +228,8 @@ small { color: var(--cinema-text-muted); }
   position: sticky;
   top: 0;
   height: 100vh;
+  height: 100vh;
+  min-height: 100vh;
   height: 100dvh;
   min-height: 100dvh;
   overflow: hidden;
@@ -717,6 +719,7 @@ button.small { padding: 4px 10px; font-size: 12px; }
   position: fixed;
   inset: 0;
   background: rgba(10, 12, 19, 0.85);
+  -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   display: none;
   align-items: center;
@@ -788,6 +791,7 @@ button.small { padding: 4px 10px; font-size: 12px; }
   position: fixed;
   inset: 0;
   background: rgba(10, 12, 19, 0.75);
+  -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   z-index: 1060;
   display: none;
@@ -1361,4 +1365,13 @@ button:focus-visible,
 a:focus-visible {
   outline: 2px solid var(--cinema-gold);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

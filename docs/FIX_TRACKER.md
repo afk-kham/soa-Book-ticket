@@ -115,8 +115,8 @@
 ### Responsive & Hiệu năng cảm nhận
 | ID | Mô tả | Trạng thái | Bằng chứng kiểm chứng | Commit |
 |---|---|---|---|---|
-| X1 | Navbar Client `< 640px` gom vào hamburger/offcanvas 1 hàng; sơ đồ ghế 390px không tràn | DONE | Added Bootstrap Offcanvas `#mobileNavDrawer` + 1-row `< 640px` topbar + contained `.seat-panel` scroll (`X1_OK`) | `X1_COMMIT` |
-| X2 | `-webkit-backdrop-filter`, fallback `100vh`, `@media (prefers-reduced-motion)` cho Admin | TODO | — | — |
+| X1 | Navbar Client `< 640px` gom vào hamburger/offcanvas 1 hàng; sơ đồ ghế 390px không tràn | DONE | Added Bootstrap Offcanvas `#mobileNavDrawer` + 1-row `< 640px` topbar + contained `.seat-panel` scroll (`X1_OK`) | `111d4c3` |
+| X2 | `-webkit-backdrop-filter`, fallback `100vh`, `@media (prefers-reduced-motion)` cho Admin | DONE | Added `-webkit-backdrop-filter`, `100vh` fallbacks, and `@media (prefers-reduced-motion: reduce)` in `admin.css` & `client.css` | `X2_COMMIT` |
 | X3 | LCP: bỏ `loading="lazy"` + `fetchpriority="high"` slide Hero đầu; lazy backdrop slide sau; lazy YouTube API | TODO | — | — |
 | X4 | `defer` + `?v=` cho script Client; lazy-load `regulations.js`, `qr.js`, `barcode.js` | TODO | — | — |
 | X5 | Design tokens dùng chung giữa Client/Admin & giảm `!important` trong `admin.css` | TODO | — | — |
