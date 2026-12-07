@@ -1,4 +1,4 @@
-﻿# User Service - Python 3.12 (cá»‘ Ä‘á»‹nh, khÃ´ng tá»± nÃ¢ng 3.13+)
+# User Service - Python 3.12 (cố định, không tự nâng 3.13+)
 FROM python:3.12.12-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -12,7 +12,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 
-# /data lÃ  volume chá»©a file SQLite cá»§a RIÃŠNG service nÃ y
+# /data là volume chứa file SQLite của RIÊNG service này
 RUN useradd --create-home --uid 10001 appuser && mkdir -p /data && chown appuser /data
 USER appuser
 VOLUME ["/data"]
