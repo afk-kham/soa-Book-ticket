@@ -1,6 +1,9 @@
 """Controller: đọc request -> kiểm tra đầu vào -> gọi Service -> dựng envelope + mã HTTP. Không viết SQL."""
 import json
+import hashlib
+import json
 import re
+import time
 
 from fastapi import Request
 from pydantic import BaseModel, ValidationError
@@ -52,6 +55,7 @@ _HTTP_STATUS = {
     "OTP_LOCKED": 429,
     "OTP_TOO_SOON": 429,
     "VNPAY_NOT_CONFIGURED": 503,
+    "IDEMPOTENCY_KEY_REUSED": 409,
 }
 
 
@@ -144,6 +148,23 @@ class BookingController:
         if claims:
             data["username"] = claims["sub"]  # không tin body
         body = _validated(CreateBookingRequest, data)
+        idem_key = request.headers.get("idempotency-key")
+        fingerprint = ""
+        if idem_key is not None:
+            if not re.fullmatch(r"[A-Za-z0-9._:-]{1,64}", idem_key):
+                raise validation_error("Idempotency-Key phải gồm 1-64 ký tự chữ, số, . _ : -")
+            fingerprint = hashlib.sha256(
+                f"{body.username}|{body.movie_id}|{body.showtime_id}|{','.join(sorted(body.seats))}|{body.pay_now}".encode()
+            ).hexdigest()
+            stored = self._service._repo.get_idempotency(idem_key)
+            if stored is not None:
+                if stored["request_hash"] != fingerprint:
+                    raise BookingError("IDEMPOTENCY_KEY_REUSED", "Idempotency-Key đã được dùng cho yêu cầu đặt vé khác")
+                return EnvelopeResponse(
+                    status_code=int(stored["status_code"]),
+                    content=json.loads(stored["body"]),
+                    headers={"Idempotency-Replayed": "true"},
+                )
         result = await self._service.create_booking(
             body.username,
             body.movie_id,
@@ -153,7 +174,13 @@ class BookingController:
             body.pay_now,
             request.headers.get("authorization"),
         )
-        return success(201, BookingResultResponse.from_result(result).model_dump(by_alias=True))
+        payload = BookingResultResponse.from_result(result).model_dump(by_alias=True)
+        resp = success(201, payload)
+        if idem_key is not None:
+            self._service._repo.save_idempotency(
+                idem_key, fingerprint, 201, resp.body.decode("utf-8"), int(time.time())
+            )
+        return resp
 
     async def pay(self, request: Request, booking_id: int) -> EnvelopeResponse:
         claims = _identity_for_booking(request, booking_id)

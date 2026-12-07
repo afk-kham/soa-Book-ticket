@@ -113,3 +113,20 @@ def test_r1_retry_transient_get_and_circuit_breaker_opens(client, upstreams):
     )
     assert r_short.status_code == 503
     assert hits["n"] == 2  # mạch đang mở -> short-circuit không đụng upstream
+
+
+def test_r2_booking_idempotency_key_replays_and_detects_reuse(client):
+    """R2: Gửi 2 lần POST /api/booking với cùng Idempotency-Key -> trả đúng 1 đơn; đổi ghế cùng key -> 409."""
+    body = {"username": "user1", "movieId": 1, "showtimeId": 1, "seats": ["F1"], "payNow": False}
+    hdr = {"Idempotency-Key": "bk-idem-test-001"}
+    r1 = client.post("/api/booking", json=body, headers=hdr)
+    assert r1.status_code == 201
+    r2 = client.post("/api/booking", json=body, headers=hdr)
+    assert r2.status_code == 201
+    assert r2.headers.get("Idempotency-Replayed") == "true"
+    assert r2.json()["data"]["id"] == r1.json()["data"]["id"]
+
+    # Cùng key nhưng đổi ghế -> 409 IDEMPOTENCY_KEY_REUSED
+    body2 = {**body, "seats": ["F2"]}
+    r3 = client.post("/api/booking", json=body2, headers=hdr)
+    assert r3.status_code == 409 and r3.json()["code"] == "IDEMPOTENCY_KEY_REUSED"

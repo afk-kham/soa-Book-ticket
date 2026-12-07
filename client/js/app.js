@@ -144,7 +144,7 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", syncOfflineBanner);
   else syncOfflineBanner();
 
-  async function call(svc, method, path, body, tokenOverride) {
+  async function call(svc, method, path, body, tokenOverride, extraHeaders) {
     var res, json;
     var isSlowPath = /\/(pay|otp|vnpay)(\b|$|\?)/.test(path || "");
     var timeoutMs = isSlowPath ? 22000 : 10000;
@@ -152,6 +152,7 @@
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs) : null;
     try {
       var headers = body ? { "Content-Type": "application/json" } : {};
+      if (extraHeaders) Object.keys(extraHeaders).forEach(function (k) { headers[k] = extraHeaders[k]; });
       // Booking xác minh JWT khi bật JWT_REQUIRED: gửi token của phiên đăng nhập hoặc payToken quét QR
       var tok = tokenOverride || (user && user.token);
       if (tok && (svc === "booking" || (svc === "user" && !/^demo-token-/.test(tok)))) {
@@ -1496,13 +1497,14 @@
       $("#err").innerHTML = "";
 
       try {
+        var idemKey = ("bk-" + stId + "-" + picked.slice().sort().join("_") + "-" + (user ? user.username : "g")).replace(/[^A-Za-z0-9._:-]/g, "").slice(0, 64);
         var r = await call("booking", "POST", "/api/booking", {
           username: user.username,
           movieId: Number(movieId),
           showtimeId: Number(stId),
           seats: picked,
           payNow: false
-        });
+        }, undefined, { "Idempotency-Key": idemKey });
         var actualUnit = unitPriceOf(r);
         if (st && st.price && (actualUnit !== Number(st.price) || Number(r.totalPrice) !== picked.length * Number(st.price))) {
           sessionStorage.setItem("soa.priceNotice", "Giá vé suất chiếu đã được cập nhật thành " + money(actualUnit) + " / ghế theo hệ thống.");

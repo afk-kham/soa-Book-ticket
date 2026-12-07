@@ -59,6 +59,46 @@ class BookingRepository:
         with self._connection() as conn:
             conn.execute("SELECT 1").fetchone()
 
+    def get_idempotency(self, key: str) -> dict | None:
+        with self._connection() as conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS booking_idempotency_keys (
+                    key TEXT PRIMARY KEY,
+                    request_hash TEXT NOT NULL,
+                    status_code INTEGER NOT NULL,
+                    body TEXT NOT NULL,
+                    created_at INTEGER NOT NULL
+                )
+                """
+            )
+            row = conn.execute(
+                "SELECT request_hash, status_code, body FROM booking_idempotency_keys WHERE key = ?",
+                (key,),
+            ).fetchone()
+            return dict(row) if row is not None else None
+
+    def save_idempotency(self, key: str, request_hash: str, status_code: int, body: str, now: int) -> None:
+        with self._connection() as conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS booking_idempotency_keys (
+                    key TEXT PRIMARY KEY,
+                    request_hash TEXT NOT NULL,
+                    status_code INTEGER NOT NULL,
+                    body TEXT NOT NULL,
+                    created_at INTEGER NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO booking_idempotency_keys (key, request_hash, status_code, body, created_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (key, request_hash, status_code, body, now),
+            )
+
     def find_all(self, username: str | None, status: str | None, showtime_id: int | None) -> list[Booking]:
         with self._connection() as conn:
             rows = conn.execute(
