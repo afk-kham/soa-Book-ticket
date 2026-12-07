@@ -1838,10 +1838,19 @@
       return;
     }
 
+    var ptKey = "soa.pt." + String(id);
     var ptMatch = location.hash.match(/[?&]pt=([^&]+)/);
     var payToken = ptMatch ? decodeURIComponent(ptMatch[1]) : "";
-    if (payToken && history.replaceState) {
-      history.replaceState(null, "", "#/confirm-pay/" + encodeURIComponent(id));
+    if (payToken) {
+      try { sessionStorage.setItem(ptKey, payToken); } catch (e) {}
+      if (history.replaceState) {
+        history.replaceState(null, "", "#/confirm-pay/" + encodeURIComponent(id));
+      }
+    } else {
+      try { payToken = sessionStorage.getItem(ptKey) || ""; } catch (e) {}
+    }
+    function clearPayToken() {
+      try { sessionStorage.removeItem(ptKey); } catch (e) {}
     }
     show(
       '<div class="container py-5" style="max-width: 520px;">' +
@@ -1906,6 +1915,7 @@
     if (!alive()) return;
 
     if (b.status === "PAID") {
+      clearPayToken();
       if (user) { location.hash = "#/ticket/" + id; return; }
       show(stateBox("✅", "Đơn đã được thanh toán", "Đơn đặt vé " + code(b) + " đã thanh toán thành công.", '<a href="#/ticket/' + esc(id) + '" class="btn btn-primary mt-3">Xem vé</a>'));
       return;
@@ -1973,6 +1983,8 @@
       var left = deadline ? deadline - new Date() : 0;
       leftEl.textContent = "Còn " + mmss(left);
       if (deadline && left <= 0) {
+        clearPayToken();
+        leave();
         show(stateBox("⌛", "Đơn đã hết hạn, ghế đã được nhả", "Đơn đặt vé " + code(b) + " đã hết thời gian giữ ghế.", '<a href="#/" class="btn btn-primary mt-3">Chọn suất khác</a>'));
       }
     }
@@ -2010,6 +2022,7 @@
           if (otpCode) payload.otp = otpCode;
           var res = await call("booking", "POST", "/api/booking/" + encodeURIComponent(id) + "/pay", payload, payToken);
           if (res.status === "PAID") {
+            clearPayToken();
             sessionStorage.setItem("soa.paid." + id, JSON.stringify({
               method: "BANK_TRANSFER",
               transactionId: res.payment && res.payment.transactionId,
@@ -2035,11 +2048,13 @@
           $("#confirmErr").innerHTML = '<div class="alert alert-warning py-2 small mb-0">Giao dịch chưa hoàn tất. Vui lòng thử lại.</div>';
         } catch (e) {
           if (e.code === "ALREADY_PAID") {
+            clearPayToken();
             if (user) { location.hash = "#/ticket/" + id; return; }
             show(stateBox("✅", "Đơn đã được thanh toán", "Đơn đặt vé " + code(b) + " đã được xác nhận trước đó.", '<a href="#/ticket/' + esc(id) + '" class="btn btn-primary mt-3">Xem vé</a>'));
             return;
           }
           if (e.code === "BOOKING_CANCELLED") {
+            clearPayToken();
             show(stateBox("⌛", "Đơn đã hết hạn hoặc đã bị hủy", "Đơn đặt vé " + code(b) + " không còn hiệu lực, ghế đã được nhả.", '<a href="#/" class="btn btn-primary mt-3">Chọn suất khác</a>'));
             return;
           }
