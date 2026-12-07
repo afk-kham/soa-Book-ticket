@@ -1271,9 +1271,27 @@ main#view {
   pointer-events: none;
   transition: opacity 0.2s ease;
 }
-.mcard:hover .mcard-hover-overlay {
+.mcard:hover .mcard-hover-overlay,
+.mcard:focus-within .mcard-hover-overlay {
   opacity: 1;
   pointer-events: auto;
+}
+.mcard-trailer-btn,
+.mcard-overlay-cta {
+  position: relative;
+  z-index: 8;
+}
+.mcard:focus-within {
+  outline: 2px solid var(--cinema-gold);
+  outline-offset: 2px;
+}
+.genre-pill:focus-visible,
+.soa-tab:focus-visible,
+.mcard-link:focus-visible,
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--cinema-gold);
+  outline-offset: 2px;
 }
 .mcard-info {
   padding: 14px 16px 16px;

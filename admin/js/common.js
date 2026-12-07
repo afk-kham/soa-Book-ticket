@@ -790,7 +790,7 @@
       var tds = columns.map(function (c) {
         return '<td class="' + (c.align || "") + (c.wrap ? " wrap" : "") + '">' + (c.render ? c.render(r) : esc(r[c.key])) + "</td>";
       }).join("");
-      return '<tr data-i="' + i + '"' + (opts.onRowClick ? ' class="clickable"' : "") + ">" + tds + (actions ? '<td><div class="actions">' + actions(r, i) + "</div></td>" : "") + "</tr>";
+      return '<tr data-i="' + i + '"' + (opts.onRowClick ? ' class="clickable" tabindex="0" role="button"' : "") + ">" + tds + (actions ? '<td><div class="actions">' + actions(r, i) + "</div></td>" : "") + "</tr>";
     });
     var tools = opts.search
       ? '<div class="table-tools">' +
@@ -878,11 +878,22 @@
     } else {
       renderPage();
     }
-    if (opts.onRowClick) tbody.addEventListener("click", function (ev) {
-      if (ev.target.closest("button,a,input")) return;
-      var tr = ev.target.closest("tr");
-      if (tr) opts.onRowClick(rows[+tr.dataset.i]);
-    });
+    if (opts.onRowClick) {
+      tbody.addEventListener("click", function (ev) {
+        if (ev.target.closest("button,a,input")) return;
+        var tr = ev.target.closest("tr");
+        if (tr) opts.onRowClick(rows[+tr.dataset.i]);
+      });
+      tbody.addEventListener("keydown", function (ev) {
+        if (ev.key !== "Enter" && ev.key !== " ") return;
+        if (ev.target.closest("button,a,input")) return;
+        var tr = ev.target.closest("tr.clickable");
+        if (tr) {
+          ev.preventDefault();
+          opts.onRowClick(rows[+tr.dataset.i]);
+        }
+      });
+    }
   }
 
   var _activeModalPrevFocus = null;

@@ -1330,3 +1330,11 @@ body.admin-locked .main {
   .dash-analytics-grid { grid-template-columns: minmax(0, 1fr); }
   .dash-3col { grid-template-columns: minmax(0, 1fr); }
 }
+
+tr.clickable:focus-visible,
+.soa-tab:focus-visible,
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--cinema-gold);
+  outline-offset: 2px;
+}

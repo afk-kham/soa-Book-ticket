@@ -820,16 +820,17 @@
     opts = opts || {};
     var showtimeText = opts.showtimeText || "";
     var showtimeClass = opts.showtimeClass || "none";
-    return '<a class="mcard" href="#/movie/' + m.id + '">' +
+    var movieHref = "#/movie/" + m.id;
+    return '<article class="mcard position-relative">' +
       '<div class="mcard-poster-wrap">' +
       poster(m) +
       '<div class="mcard-hover-overlay">' +
       (m.youtubeId ? '<button type="button" class="btn btn-outline-light btn-sm rounded-pill px-3 mcard-trailer-btn" data-trailer-id="' + esc(m.youtubeId) + '" data-trailer-title="' + esc(m.title) + '"><i class="bi bi-play-circle-fill text-danger me-1"></i>Xem trailer</button>' : "") +
-      '<span class="btn btn-primary btn-sm rounded-pill px-3 shadow">Chi tiết & Đặt vé</span>' +
+      '<a href="' + movieHref + '" class="btn btn-primary btn-sm rounded-pill px-3 shadow mcard-overlay-cta">Chi tiết &amp; Đặt vé</a>' +
       '</div>' +
       '</div>' +
       '<div class="mcard-info">' +
-      '<h3 class="mcard-title" title="' + esc(m.title) + '">' + esc(m.title) + '</h3>' +
+      '<h3 class="mcard-title" title="' + esc(m.title) + '"><a class="mcard-link stretched-link text-reset text-decoration-none" href="' + movieHref + '">' + esc(m.title) + '</a></h3>' +
       '<div class="mcard-sub">' +
       '<span>' + esc(m.genre) + '</span> · <span>' + shortDuration(m.duration) + '</span>' +
       '</div>' +
@@ -839,10 +840,10 @@
       '</div>' +
       (opts.extraSub ? '<div class="small text-secondary mt-1">' + esc(opts.extraSub) + '</div>' : "") +
       '<div class="mcard-footer">' +
-      '<span class="btn btn-primary btn-sm w-100 mcard-btn">Đặt vé</span>' +
+      '<span class="btn btn-primary btn-sm w-100 mcard-btn" aria-hidden="true">Đặt vé</span>' +
       '</div>' +
       '</div>' +
-      '</a>';
+      '</article>';
   }
 
   /* =============================================================================
