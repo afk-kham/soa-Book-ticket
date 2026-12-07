@@ -33,6 +33,21 @@ def migrate_schema(conn) -> None:
     for column_name, column_type in _BOOKING_MIGRATION_COLUMNS:
         if column_name not in existing:
             conn.execute(f"ALTER TABLE bookings ADD COLUMN {column_name} {column_type}")
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS orphan_payments (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            booking_id      INTEGER NOT NULL,
+            username        TEXT    NOT NULL,
+            expected_amount INTEGER NOT NULL,
+            paid_amount     INTEGER NOT NULL,
+            transaction_id  TEXT    NOT NULL DEFAULT '',
+            status          TEXT    NOT NULL DEFAULT 'OPEN',
+            detected_at     TEXT    NOT NULL,
+            UNIQUE (booking_id, transaction_id)
+        )
+        """
+    )
 
 
 def migrate_if_exists() -> None:

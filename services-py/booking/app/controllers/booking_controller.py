@@ -287,3 +287,9 @@ class BookingController:
             raise validation_error("showtimeIds cần từ 1 đến 500 suất chiếu")
         counts = await self._service.availability(ids)
         return success(200, [{"showtimeId": sid, "taken": taken} for sid, taken in counts.items()])
+
+    async def list_orphans(self, request: Request) -> EnvelopeResponse:
+        claims = _identity(request)
+        if claims and not _is_admin(claims):
+            raise BookingError("FORBIDDEN", "Chỉ quản trị viên mới được xem danh sách đối soát lệch tiền")
+        return success(200, self._service.list_orphan_payments())

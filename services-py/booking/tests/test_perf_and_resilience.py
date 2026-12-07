@@ -130,3 +130,43 @@ def test_r2_booking_idempotency_key_replays_and_detects_reuse(client):
     body2 = {**body, "seats": ["F2"]}
     r3 = client.post("/api/booking", json=body2, headers=hdr)
     assert r3.status_code == 409 and r3.json()["code"] == "IDEMPOTENCY_KEY_REUSED"
+
+
+def test_r6_orphan_payment_recorded_and_exposed_to_admin(client, upstreams, monkeypatch):
+    """R6: Khi đơn đã CANCELLED nhưng Payment có giao dịch PAID -> ghi bảng orphan_payments và ADMIN đọc được."""
+    from app.core import config
+    import jwt
+
+    created = client.post(
+        "/api/booking",
+        json={"username": "user1", "movieId": 1, "showtimeId": 1, "seats": ["F3"], "payNow": False},
+    )
+    assert created.status_code == 201
+    bid = created.json()["data"]["id"]
+    total = created.json()["data"]["totalPrice"]
+
+    # Hủy đơn
+    canc = client.post(f"/api/booking/{bid}/cancel", json={"username": "user1"})
+    assert canc.status_code == 200
+
+    # Giả lập sau khi hủy, Payment lại có giao dịch PAID cho đơn này
+    upstreams.transactions.append({"id": "TX-ORPHAN-99", "bookingId": bid, "amount": total, "status": "PAID"})
+
+    # Gọi pay trên đơn CANCELLED -> kích hoạt _log_orphan_if_paid
+    pay_res = client.post(f"/api/booking/{bid}/pay", json={"username": "user1", "method": "BANK_TRANSFER"})
+    assert pay_res.status_code == 409
+
+    # Bật JWT_REQUIRED: user thường bị 403, admin xem được audit row
+    monkeypatch.setattr(config, "JWT_REQUIRED", True)
+    monkeypatch.setattr(config, "JWT_SECRET", "test-secret-for-r6-orphan-check-32b")
+    now = int(time.time())
+    user_tok = jwt.encode({"sub": "user1", "userId": 2, "role": "USER", "iat": now, "exp": now + 3600}, config.JWT_SECRET, algorithm="HS256")
+    admin_tok = jwt.encode({"sub": "admin", "userId": 1, "role": "ADMIN", "iat": now, "exp": now + 3600}, config.JWT_SECRET, algorithm="HS256")
+
+    r_user = client.get("/api/booking/orphans", headers={"Authorization": f"Bearer {user_tok}"})
+    assert r_user.status_code == 403
+
+    r_admin = client.get("/api/booking/orphans", headers={"Authorization": f"Bearer {admin_tok}"})
+    assert r_admin.status_code == 200
+    rows = r_admin.json()["data"]
+    assert any(row["bookingId"] == bid and row["transactionId"] == "TX-ORPHAN-99" and row["paidAmount"] == total for row in rows)

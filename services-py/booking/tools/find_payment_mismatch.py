@@ -161,6 +161,26 @@ def main(argv: list[str] | None = None) -> int:
     bookings = _fetch_json(f"{args.booking_url.rstrip('/')}/api/booking", args.token)
     transactions = _fetch_json(f"{args.payment_url.rstrip('/')}/api/payment", args.token)
     findings = analyze(bookings, transactions)
+    try:
+        orphans = _fetch_json(f"{args.booking_url.rstrip('/')}/api/booking/orphans", args.token)
+    except RuntimeError:
+        orphans = []
+    seen_pairs = {(f["bookingId"], str(f["txId"])) for f in findings}
+    for o in orphans:
+        if str(o.get("status", "OPEN")).upper() != "OPEN":
+            continue
+        pair = (o.get("bookingId"), str(o.get("transactionId") or "-"))
+        if pair in seen_pairs:
+            continue
+        findings.append({
+            "type": "(audit) ORPHAN_PAYMENT_LOGGED",
+            "bookingId": o.get("bookingId"),
+            "txId": o.get("transactionId") or "-",
+            "bookingStatus": "CANCELLED",
+            "totalPrice": int(o.get("expectedAmount") or 0),
+            "paidSum": int(o.get("paidAmount") or 0),
+            "detail": f"Audit table ghi nhận lúc {o.get('detectedAt', '?')}",
+        })
     _print_table(findings)
     return 1 if findings else 0
 

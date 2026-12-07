@@ -611,16 +611,28 @@ class BookingService:
         return RECONCILE_UNPAID, latest, None, None
 
     async def _log_orphan_if_paid(self, booking: Booking) -> None:
-        """Nếu đơn đã CANCELLED nhưng Payment có giao dịch PAID -> ghi log ORPHAN_PAYMENT (không tự sửa)."""
+        """Nếu đơn đã CANCELLED nhưng Payment có giao dịch PAID -> ghi bảng audit orphan_payments + log ORPHAN_PAYMENT."""
         state, outcome, paid_amount, _ = await self._reconcile_status(booking, "BANK_TRANSFER", None)
         if state == RECONCILE_COVERED:
             metrics.inc_orphan_payment()
+            tx_id = outcome.transaction_id if outcome else None
+            self._repo.record_orphan_payment(
+                booking_id=booking.id,
+                username=booking.username,
+                expected_amount=booking.total_price,
+                paid_amount=int(paid_amount or 0),
+                transaction_id=tx_id,
+                detected_at=clock.format_time(clock.now()),
+            )
             logger.error(
                 "ORPHAN_PAYMENT bookingId=%d amount=%s tx=%s",
                 booking.id,
                 paid_amount,
-                outcome.transaction_id if outcome else None,
+                tx_id,
             )
+
+    def list_orphan_payments(self) -> list[dict]:
+        return self._repo.list_orphan_payments()
 
     async def _notify(self, username: str, booking_id: int, email: object = _LOOKUP) -> str:
         """Gửi thông báo xác nhận (best-effort) -> SENT | FAILED."""

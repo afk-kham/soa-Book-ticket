@@ -99,6 +99,78 @@ class BookingRepository:
                 (key, request_hash, status_code, body, now),
             )
 
+    def record_orphan_payment(
+        self,
+        booking_id: int,
+        username: str,
+        expected_amount: int,
+        paid_amount: int,
+        transaction_id: str | None,
+        detected_at: str,
+    ) -> None:
+        with self._connection() as conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS orphan_payments (
+                    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                    booking_id      INTEGER NOT NULL,
+                    username        TEXT    NOT NULL,
+                    expected_amount INTEGER NOT NULL,
+                    paid_amount     INTEGER NOT NULL,
+                    transaction_id  TEXT    NOT NULL DEFAULT '',
+                    status          TEXT    NOT NULL DEFAULT 'OPEN',
+                    detected_at     TEXT    NOT NULL,
+                    UNIQUE (booking_id, transaction_id)
+                )
+                """
+            )
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO orphan_payments
+                    (booking_id, username, expected_amount, paid_amount, transaction_id, status, detected_at)
+                VALUES (?, ?, ?, ?, ?, 'OPEN', ?)
+                """,
+                (booking_id, username, expected_amount, paid_amount, transaction_id or "", detected_at),
+            )
+
+    def list_orphan_payments(self) -> list[dict]:
+        with self._connection() as conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS orphan_payments (
+                    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                    booking_id      INTEGER NOT NULL,
+                    username        TEXT    NOT NULL,
+                    expected_amount INTEGER NOT NULL,
+                    paid_amount     INTEGER NOT NULL,
+                    transaction_id  TEXT    NOT NULL DEFAULT '',
+                    status          TEXT    NOT NULL DEFAULT 'OPEN',
+                    detected_at     TEXT    NOT NULL,
+                    UNIQUE (booking_id, transaction_id)
+                )
+                """
+            )
+            rows = conn.execute(
+                """
+                SELECT id, booking_id, username, expected_amount, paid_amount, transaction_id, status, detected_at
+                FROM orphan_payments
+                ORDER BY id DESC
+                """
+            ).fetchall()
+            return [
+                {
+                    "id": row["id"],
+                    "bookingId": row["booking_id"],
+                    "username": row["username"],
+                    "expectedAmount": row["expected_amount"],
+                    "paidAmount": row["paid_amount"],
+                    "transactionId": row["transaction_id"] or None,
+                    "status": row["status"],
+                    "detectedAt": row["detected_at"],
+                }
+                for row in rows
+            ]
+
     def find_all(self, username: str | None, status: str | None, showtime_id: int | None) -> list[Booking]:
         with self._connection() as conn:
             rows = conn.execute(

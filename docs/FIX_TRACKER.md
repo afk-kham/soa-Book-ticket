@@ -82,8 +82,8 @@
 | R2 | `Idempotency-Key` tùy chọn cho `POST /api/booking`; Client gửi key & disable nút submit | DONE | `booking_idempotency_keys` table + `409 IDEMPOTENCY_KEY_REUSED` + Client `#hold` key; `pytest test_idempotency.py` (5 passed) | `90d30af` |
 | R3 | Notification chạy gửi email nền không chặn thanh toán; OTP lỗi hiện thông báo + nút Thử lại (không bỏ qua OTP) | DONE | `NOTIFY_ASYNC=true` BackgroundTasks in `notification_controller.py` + Client `#otpRetryBtn`; `pytest notification` (93 passed) | `741a633` |
 | R4 | Tách `/health/live` & `/health/ready` (`SELECT 1`) ở 6 service; `admin_2fa.py` forward `X-Request-ID` | DONE | `/health/live` + `/health/ready` in all 6 services + Dockerfiles + `admin_2fa.py` X-Request-ID; all 6 suites passed | `a1a6106` |
-| R5 | Log JSON có cấu trúc ở 6 service + `/metrics` Prometheus nhẹ (`orphan_payment_total`, `seat_hold_expired_total`) | TODO | — | — |
-| R6 | `ORPHAN_PAYMENT`: ghi bảng audit `orphan_payments` để `find_payment_mismatch.py` và Admin thấy được | TODO | — | — |
+| R5 | Log JSON có cấu trúc ở 6 service + `/metrics` Prometheus nhẹ (`orphan_payment_total`, `seat_hold_expired_total`) | DONE | `JsonLogFormatter` in all 6 `request_id.py` + `GET /metrics` in booking (`R5_ALL_OK`, all 6 suites + 121 booking API tests pass) | `ab13271` |
+| R6 | `ORPHAN_PAYMENT`: ghi bảng audit `orphan_payments` để `find_payment_mismatch.py` và Admin thấy được | DONE | `orphan_payments` table + `GET /api/booking/orphans` (ADMIN-only) + `find_payment_mismatch.py` + Admin `booking.html` alert (`R6_OK`: 127 passed) | `R6_COMMIT` |
 
 ### CI/CD & Kiểm thử
 | ID | Mô tả | Trạng thái | Bằng chứng kiểm chứng | Commit |

@@ -84,6 +84,13 @@ async def availability(
     return await controller.availability(showtime_ids)
 
 
+@api_router.get("/api/booking/orphans", include_in_schema=False)
+async def list_orphan_payments(
+    request: Request, controller: BookingController = Depends(get_booking_controller)
+):
+    return await controller.list_orphans(request)
+
+
 @api_router.get("/api/booking/{booking_id:int}", tags=["booking"], summary="Chi tiết đơn")
 async def get_booking(
     request: Request, booking_id: int, controller: BookingController = Depends(get_booking_controller)

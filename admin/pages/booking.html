@@ -14,6 +14,7 @@
 </head>
 <body>
 <div id="app">
+  <div id="orphan-alert"></div>
   <div id="stats"></div>
 
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
@@ -130,6 +131,19 @@ async function load() {
   try {
     cachedRows = (await Admin.api("booking", "GET", "/api/booking")).sort(function (a, b) { return b.id - a.id; });
     renderRows();
+    var orphans = await Admin.tryApi("booking", "/api/booking/orphans", []);
+    var openOrphans = (orphans || []).filter(function (o) { return (o.status || "OPEN") === "OPEN"; });
+    var oa = document.getElementById("orphan-alert");
+    if (oa) {
+      if (openOrphans.length) {
+        oa.innerHTML = '<div class="alert alert-danger mb-3" role="alert"><strong><i class="bi bi-exclamation-triangle-fill me-1"></i>Cảnh báo đối soát (' + openOrphans.length + ' đơn lệch tiền):</strong> ' +
+          openOrphans.map(function (o) {
+            return 'Đơn #' + esc(o.bookingId) + ' (' + esc(o.username) + ', đã thu ' + Admin.money(o.paidAmount) + (o.transactionId ? ', mã GD ' + esc(o.transactionId) : '') + ')';
+          }).join('; ') + '. Cần kiểm tra hoàn tiền thủ công.</div>';
+      } else {
+        oa.innerHTML = "";
+      }
+    }
   } catch (e) {
     cachedRows = null;
     Admin.showError(e);
