@@ -897,7 +897,39 @@
   }
 
   var _activeModalPrevFocus = null;
+  var _activeDrawerPrevFocus = null;
   var _activeConfirmResolve = null;
+
+  function _focusablesIn(root) {
+    if (!root) return [];
+    return Array.prototype.slice.call(
+      root.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
+    ).filter(function (el) { return el.offsetParent !== null; });
+  }
+
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Tab") return;
+    var activeContainer = null;
+    var loginModal = document.getElementById("soa-admin-login-modal");
+    var modalBg = document.getElementById("modal-bg");
+    var drawerBg = document.getElementById("drawer-bg");
+    if (loginModal && loginModal.style.display !== "none") activeContainer = loginModal;
+    else if (modalBg && modalBg.classList.contains("open")) activeContainer = document.getElementById("modal");
+    else if (drawerBg && drawerBg.classList.contains("open")) activeContainer = document.getElementById("drawer");
+    if (!activeContainer) return;
+    var items = _focusablesIn(activeContainer);
+    if (!items.length) return;
+    var first = items[0], last = items[items.length - 1];
+    if (ev.shiftKey) {
+      if (document.activeElement === first || !activeContainer.contains(document.activeElement)) {
+        ev.preventDefault();
+        last.focus();
+      }
+    } else if (document.activeElement === last || !activeContainer.contains(document.activeElement)) {
+      ev.preventDefault();
+      first.focus();
+    }
+  });
 
   function openForm(opts) {
     var bg = document.getElementById("modal-bg"), m = document.getElementById("modal");
@@ -980,9 +1012,12 @@
   }
 
   async function drawer(title, html) {
+    _activeDrawerPrevFocus = document.activeElement;
     document.getElementById("drawer-title").textContent = title;
     var body = document.getElementById("drawer-body");
     document.getElementById("drawer-bg").classList.add("open");
+    var closeBtn = document.getElementById("d-close");
+    if (closeBtn) closeBtn.focus();
     if (html && typeof html.then === "function") {
       loading(body, 6);
       try { body.innerHTML = await html; }
@@ -995,6 +1030,10 @@
   function closeDrawer() {
     var d = document.getElementById("drawer-bg");
     if (d) d.classList.remove("open");
+    if (_activeDrawerPrevFocus && document.contains(_activeDrawerPrevFocus)) {
+      try { _activeDrawerPrevFocus.focus(); } catch (e) {}
+    }
+    _activeDrawerPrevFocus = null;
   }
 
   function dl(pairs) {

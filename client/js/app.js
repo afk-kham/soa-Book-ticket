@@ -1147,9 +1147,11 @@
     carouselEl.addEventListener("mouseenter", function () { isPaused = true; });
     carouselEl.addEventListener("mouseleave", function () { isPaused = false; });
 
-    // Keyboard navigation
+    // Keyboard navigation (ignore when typing in input/textarea/select)
     function handleKey(e) {
       if (location.hash && location.hash !== "#/" && location.hash !== "") return;
+      var ae = document.activeElement;
+      if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable)) return;
       if (e.key === "ArrowLeft") prevSlide();
       else if (e.key === "ArrowRight") nextSlide();
     }
@@ -2660,7 +2662,20 @@
     }
 
     async function refresh() {
-      if (await load(false)) render();
+      var ae = document.activeElement;
+      var focusSel = null;
+      if (ae) {
+        if (ae.dataset && ae.dataset.t !== undefined) focusSel = '#tabs .soa-tab[data-t="' + ae.dataset.t + '"]';
+        else if (ae.dataset && ae.dataset.cancel) focusSel = '[data-cancel="' + ae.dataset.cancel + '"]';
+        else if (ae.tagName === "A" && ae.getAttribute("href")) focusSel = '#list a[href="' + ae.getAttribute("href") + '"]';
+      }
+      if (await load(false)) {
+        render();
+        if (focusSel) {
+          var target = $(focusSel);
+          if (target) try { target.focus({ preventScroll: true }); } catch (e) {}
+        }
+      }
     }
 
     render();
