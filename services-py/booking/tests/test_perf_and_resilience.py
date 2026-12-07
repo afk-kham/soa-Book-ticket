@@ -64,3 +64,52 @@ def test_p2_hot_get_seats_and_availability_do_not_call_payment(client, upstreams
     # Không phát sinh lời gọi HTTP sang Payment trên đường GET nóng
     payment_calls = [req for req in upstreams.calls if req.url.port == 5005]
     assert payment_calls == []
+
+
+def test_r1_retry_transient_get_and_circuit_breaker_opens(client, upstreams):
+    """R1: GET idempotent tự retry khi gặp lỗi mạng thoáng qua; circuit breaker ngắt sau ngưỡng lỗi."""
+    # 1) Transient failure trên GET Movie -> retry lần 2 thành công
+    movie_attempts = {"n": 0}
+
+    def flaky_movie(request: httpx.Request) -> httpx.Response:
+        if request.url.port == 5001:
+            movie_attempts["n"] += 1
+            if movie_attempts["n"] == 1:
+                raise httpx.ConnectError("transient", request=request)
+        return upstreams(request)
+
+    app.dependency_overrides[get_upstream] = lambda: UpstreamClient(
+        httpx.MockTransport(flaky_movie), max_get_retries=1, retry_base_delay=0.005
+    )
+    r_ok = client.post(
+        "/api/booking",
+        json={"username": "user1", "movieId": 1, "showtimeId": 1, "seats": ["E1"], "payNow": False},
+    )
+    assert r_ok.status_code == 201 and movie_attempts["n"] == 2
+
+    # 2) Circuit breaker ngắt sau 2 lỗi liên tiếp, lần 3 không gọi transport nữa
+    hits = {"n": 0}
+
+    def always_down(request: httpx.Request) -> httpx.Response:
+        if request.url.port == 5001:
+            hits["n"] += 1
+            raise httpx.ConnectError("down", request=request)
+        return upstreams(request)
+
+    cb_client = UpstreamClient(
+        httpx.MockTransport(always_down), cb_threshold=2, cb_cooldown=30.0, max_get_retries=0
+    )
+    app.dependency_overrides[get_upstream] = lambda: cb_client
+    for _ in range(2):
+        r_fail = client.post(
+            "/api/booking",
+            json={"username": "user1", "movieId": 1, "showtimeId": 1, "seats": ["E2"], "payNow": False},
+        )
+        assert r_fail.status_code == 503
+    assert hits["n"] == 2
+    r_short = client.post(
+        "/api/booking",
+        json={"username": "user1", "movieId": 1, "showtimeId": 1, "seats": ["E2"], "payNow": False},
+    )
+    assert r_short.status_code == 503
+    assert hits["n"] == 2  # mạch đang mở -> short-circuit không đụng upstream
