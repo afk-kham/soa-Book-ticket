@@ -16,7 +16,7 @@
 
   --cinema-text: #f3f4f6;
   --cinema-text-muted: #94a3b8;
-  --cinema-text-dim: #64748b;
+  --cinema-text-dim: #94a3b8;
 
   --cinema-gold: #f5b301;
   --cinema-gold-hover: #ffcf4d;
@@ -62,10 +62,10 @@
 
   --cinema-text: #0f172a;
   --cinema-text-muted: #475569;
-  --cinema-text-dim: #64748b;
+  --cinema-text-dim: #475569;
 
-  --cinema-gold: #d97706;
-  --cinema-gold-hover: #b45309;
+  --cinema-gold: #b45309;
+  --cinema-gold-hover: #92400e;
 
   --side: #ffffff;
   --side-2: #f1f5f9;

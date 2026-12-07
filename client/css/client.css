@@ -19,7 +19,7 @@
   
   --cinema-text: #f3f4f6;
   --cinema-text-muted: #94a3b8;
-  --cinema-text-dim: #64748b;
+  --cinema-text-dim: #94a3b8;
 
   --cinema-gold: #f5b301;
   --cinema-gold-hover: #ffcf4d;
@@ -75,11 +75,11 @@
 
   --cinema-text: #0f172a;
   --cinema-text-muted: #475569;
-  --cinema-text-dim: #64748b;
+  --cinema-text-dim: #475569;
 
-  --cinema-gold: #d97706;
-  --cinema-gold-hover: #b45309;
-  --cinema-gold-glow: rgba(217, 119, 6, 0.2);
+  --cinema-gold: #b45309;
+  --cinema-gold-hover: #92400e;
+  --cinema-gold-glow: rgba(180, 83, 9, 0.22);
   --cinema-accent: var(--cinema-gold);
 
   --bs-body-bg: var(--cinema-bg);
@@ -1015,12 +1015,12 @@ main#view {
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
-.age-p { background: #10b981; color: #fff; }
-.age-k { background: #0ea5e9; color: #fff; }
-.age-t13 { background: #f59e0b; color: #000; }
-.age-t16 { background: #f97316; color: #fff; }
-.age-t18 { background: #ef4444; color: #fff; }
-.age-c { background: #64748b; color: #fff; }
+.age-p { background: #047857; color: #fff; }
+.age-k { background: #0369a1; color: #fff; }
+.age-t13 { background: #f59e0b; color: #0b0d12; }
+.age-t16 { background: #c2410c; color: #fff; }
+.age-t18 { background: #b91c1c; color: #fff; }
+.age-c { background: #475569; color: #fff; }
 
 .poster .age-badge {
   position: absolute;
