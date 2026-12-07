@@ -221,22 +221,15 @@
   background: linear-gradient(135deg, #f5b301, #f97316);
   color: #0b0d12;
 }
-[data-bs-theme="light"] .flow .node.main {
-  background: #f5b301;
-  border-color: #d97706;
-  color: #0b0d12;
-}
-:where([data-bs-theme="light"] button, [data-bs-theme="light"] .btn) {
-  background: #f5b301;
-  color: #0b0d12;
-}
-:where([data-bs-theme="light"] button, [data-bs-theme="light"] .btn):hover {
-  background: #ffcf4d;
-  color: #0b0d12;
-}
-[data-bs-theme="light"] button.ghost {
+[data-bs-theme="light"] button.ghost,
+[data-bs-theme="light"] .btn-ghost {
+  background: transparent;
   color: var(--cinema-text);
   border-color: var(--cinema-border);
+}
+[data-bs-theme="light"] .btn-ghost:hover {
+  background: var(--cinema-surface-2);
+  color: var(--cinema-text);
 }
 [data-bs-theme="light"] .text-warning {
   color: #b45309 !important;
@@ -703,7 +696,7 @@ td .actions { display: flex; gap: 6px; justify-content: flex-end; }
   font-weight: 600;
   font-size: 13px;
 }
-.flow .node.main { background: var(--cinema-gold); color: #0a0c13; border-color: var(--cinema-gold); font-weight: 700; }
+.flow .node.main { background: #f5b301; color: #0a0c13; border-color: #d97706; font-weight: 700; }
 .flow .arr { color: var(--cinema-text-dim); font-size: 14px; }
 .cols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; }
 
@@ -734,7 +727,7 @@ input:focus, select:focus, textarea:focus {
   border-radius: 8px;
   padding: 8px 16px;
   cursor: pointer;
-  background: var(--cinema-gold);
+  background: #f5b301;
   color: #0b0d12;
   display: inline-flex;
   align-items: center;
@@ -743,7 +736,7 @@ input:focus, select:focus, textarea:focus {
   transition: all 0.15s ease;
 }
 :where(button, .btn):hover {
-  background: var(--cinema-gold-hover);
+  background: #ffcf4d;
   color: #0b0d12;
 }
 .btn-primary {
@@ -769,8 +762,8 @@ button.secondary:hover {
 }
 button.danger { background: var(--cinema-red); color: #fff; }
 button.danger:hover { background: #ff2d38; }
-button.ghost { background: transparent; color: var(--cinema-text-muted); border-color: transparent; }
-button.ghost:hover { background: var(--cinema-surface-2); color: #fff; }
+button.ghost, .btn-ghost { background: transparent; color: var(--cinema-text-muted); border-color: transparent; }
+button.ghost:hover, .btn-ghost:hover { background: var(--cinema-surface-2); color: #fff; }
 button.small { padding: 4px 10px; font-size: 12px; }
 
 /* Modal form cũ fallback */
