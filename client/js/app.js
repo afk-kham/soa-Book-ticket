@@ -697,17 +697,15 @@
 
   function live(id) {
     if (!id) return "";
-    return '<span class="badge bg-secondary-subtle text-secondary d-inline-flex align-items-center gap-1 fw-normal" id="' + esc(id) + '" aria-live="polite">' +
-      '<span style="width:7px;height:7px;border-radius:50%;background:#10b981;display:inline-block"></span>' +
-      '<span>Đã đồng bộ</span></span>';
+    return '<span class="d-none" id="' + esc(id) + '" aria-live="polite"></span>';
   }
 
   function liveTick(id, ok, onRetry) {
     var el = id ? document.getElementById(id) : null;
     if (!el) return;
     if (ok) {
-      el.className = "badge bg-secondary-subtle text-secondary d-inline-flex align-items-center gap-1 fw-normal";
-      el.innerHTML = '<span style="width:7px;height:7px;border-radius:50%;background:#10b981;display:inline-block"></span><span>Cập nhật ' + esc(nowHMS()) + "</span>";
+      el.className = "d-none";
+      el.innerHTML = "";
     } else {
       el.className = "badge bg-warning-subtle text-warning border border-warning d-inline-flex align-items-center gap-2 fw-semibold";
       el.innerHTML = '<span>⚠ Dữ liệu có thể đã cũ</span>' +
