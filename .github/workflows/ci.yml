@@ -5,15 +5,63 @@ on:
   pull_request:
     branches: [develop, main]
   push:
-    branches: ["**"]   # cả nhánh feature: biết kết quả ngay khi push, không cần đợi mở PR
+    branches: ["**"]
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Phát hiện phạm vi thay đổi (paths filter)
+    runs-on: ubuntu-latest
+    outputs:
+      movie: ${{ steps.filter.outputs.movie }}
+      showtime: ${{ steps.filter.outputs.showtime }}
+      user: ${{ steps.filter.outputs.user }}
+      booking: ${{ steps.filter.outputs.booking }}
+      payment: ${{ steps.filter.outputs.payment }}
+      notification: ${{ steps.filter.outputs.notification }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      infra: ${{ steps.filter.outputs.infra }}
+      any_backend: ${{ steps.filter.outputs.any_backend }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            movie:
+              - 'services-py/movie/**'
+            showtime:
+              - 'services-py/showtime/**'
+            user:
+              - 'services-py/user/**'
+            booking:
+              - 'services-py/booking/**'
+            payment:
+              - 'services-py/payment/**'
+            notification:
+              - 'services-py/notification/**'
+            frontend:
+              - 'client/**'
+              - 'admin/**'
+            infra:
+              - 'services-py/docker-compose*.yml'
+              - 'gateway/**'
+              - 'scripts/**'
+              - 'tests/**'
+              - '.github/workflows/ci.yml'
+            any_backend:
+              - 'services-py/**'
+
   unit-tests:
     name: Unit test (${{ matrix.service }})
+    needs: changes
+    if: >-
+      github.event_name == 'push' ||
+      needs.changes.outputs.infra == 'true' ||
+      needs.changes.outputs[matrix.service] == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -32,11 +80,35 @@ jobs:
       - run: pip install -r requirements.txt -r requirements-dev.txt
       - run: python -m pytest -q
 
+  docker-build:
+    name: Build Docker image (${{ matrix.service }}:${{ github.sha }})
+    needs: changes
+    if: >-
+      github.event_name == 'push' ||
+      needs.changes.outputs.infra == 'true' ||
+      needs.changes.outputs[matrix.service] == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [movie, showtime, user, booking, payment, notification]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image tagged with short git SHA
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          docker build -t "soa-${{ matrix.service }}:${SHORT_SHA}" "services-py/${{ matrix.service }}"
+
   integration:
     name: Tích hợp 6 service (OTP + giao dịch + chịu lỗi)
+    needs: changes
+    if: >-
+      github.event_name == 'push' ||
+      needs.changes.outputs.infra == 'true' ||
+      needs.changes.outputs.any_backend == 'true'
     runs-on: ubuntu-latest
     env:
-      TZ: Asia/Ho_Chi_Minh   # Showtime/Booking so giờ chiếu theo giờ VN; bộ test chọn "suất sắp tới" theo giờ máy
+      TZ: Asia/Ho_Chi_Minh
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -48,10 +120,10 @@ jobs:
         run: |
           for port in 5001 5002 5003 5004 5005 5006; do
             for i in $(seq 1 120); do
-              curl -fsS "http://127.0.0.1:$port/health" >/dev/null 2>&1 && break
+              curl -fsS "http://127.0.0.1:$port/health/ready" >/dev/null 2>&1 && break
               sleep 2
             done
-            curl -fsS "http://127.0.0.1:$port/health" >/dev/null || { echo "Service cổng $port không lên"; tail -n 40 .run/*.log; exit 1; }
+            curl -fsS "http://127.0.0.1:$port/health/ready" >/dev/null || { echo "Service cổng $port không lên"; tail -n 40 .run/*.log; exit 1; }
           done
       - name: Chạy bộ kiểm thử tích hợp (OTP bật theo mặc định của scripts)
         run: python tests/integration/run_tests.py --otp
@@ -61,6 +133,11 @@ jobs:
 
   client-syntax:
     name: Kiểm tra cú pháp JavaScript (Client/Admin)
+    needs: changes
+    if: >-
+      github.event_name == 'push' ||
+      needs.changes.outputs.infra == 'true' ||
+      needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -72,6 +149,11 @@ jobs:
 
   security-audit:
     name: Quét lỗ hổng phụ thuộc (pip-audit)
+    needs: changes
+    if: >-
+      github.event_name == 'push' ||
+      needs.changes.outputs.infra == 'true' ||
+      needs.changes.outputs.any_backend == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

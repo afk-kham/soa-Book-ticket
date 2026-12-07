@@ -83,12 +83,12 @@
 | R3 | Notification chạy gửi email nền không chặn thanh toán; OTP lỗi hiện thông báo + nút Thử lại (không bỏ qua OTP) | DONE | `NOTIFY_ASYNC=true` BackgroundTasks in `notification_controller.py` + Client `#otpRetryBtn`; `pytest notification` (93 passed) | `741a633` |
 | R4 | Tách `/health/live` & `/health/ready` (`SELECT 1`) ở 6 service; `admin_2fa.py` forward `X-Request-ID` | DONE | `/health/live` + `/health/ready` in all 6 services + Dockerfiles + `admin_2fa.py` X-Request-ID; all 6 suites passed | `a1a6106` |
 | R5 | Log JSON có cấu trúc ở 6 service + `/metrics` Prometheus nhẹ (`orphan_payment_total`, `seat_hold_expired_total`) | DONE | `JsonLogFormatter` in all 6 `request_id.py` + `GET /metrics` in booking (`R5_ALL_OK`, all 6 suites + 121 booking API tests pass) | `ab13271` |
-| R6 | `ORPHAN_PAYMENT`: ghi bảng audit `orphan_payments` để `find_payment_mismatch.py` và Admin thấy được | DONE | `orphan_payments` table + `GET /api/booking/orphans` (ADMIN-only) + `find_payment_mismatch.py` + Admin `booking.html` alert (`R6_OK`: 127 passed) | `R6_COMMIT` |
+| R6 | `ORPHAN_PAYMENT`: ghi bảng audit `orphan_payments` để `find_payment_mismatch.py` và Admin thấy được | DONE | `orphan_payments` table + `GET /api/booking/orphans` (ADMIN-only) + `find_payment_mismatch.py` + Admin `booking.html` alert (`R6_OK`: 127 passed) | `97b1800` |
 
 ### CI/CD & Kiểm thử
 | ID | Mô tả | Trạng thái | Bằng chứng kiểm chứng | Commit |
 |---|---|---|---|---|
-| T1 | CI: `paths` filter theo service/client/admin; build Docker image tag `git-sha`; bỏ `:scaffold` | TODO | — | — |
+| T1 | CI: `paths` filter theo service/client/admin; build Docker image tag `git-sha`; bỏ `:scaffold` | DONE | Added `dorny/paths-filter@v3` + `docker-build` (`soa-<svc>:${SHORT_SHA}`) to `.github/workflows/ci.yml` (`T1_YAML_OK`), zero `:scaffold` in compose | `T1_COMMIT` |
 | T2 | CI job chạy `docker compose` qua Gateway với `JWT_REQUIRED=true` + `INTERNAL_KEY` (smoke + RBAC + `--expect-down` + `test_e2e.py`) | TODO | — | — |
 | T3 | E2E Playwright (hoặc script E2E tự động) cho 2 luồng Khách và Admin | TODO | — | — |
 | T4 | Script test tranh chấp ghế 50–100 request đồng thời (đúng 1 thắng, còn lại 409, 0 lỗi 5xx DB locked) | TODO | — | — |
