@@ -127,10 +127,12 @@
 | M1 | Chuẩn hóa Microcopy (xóa CGV, MoMo, 72 byte UTF-8, Paid:/Pending:, băm, Movie Service, xử lý icon social) | DONE | Cleaned all UI strings & static social icons; static scan verified `M1_MICROCOPY_ZERO_HITS` | `4763e09` |
 | M2 | Chuẩn hóa múi giờ `Asia/Ho_Chi_Minh` (ISO offset backend + `Intl.DateTimeFormat` frontend + test với `TZ=America/New_York`) | DONE | `Intl.DateTimeFormat(Asia/Ho_Chi_Minh)` & `+07:00` parsing in Client/Admin + `tests/ui/test_timezone_vn.mjs` passed under NY/VN/UTC + backend NY TZ test (`M2_TZ_OK`) | `7478087` |
 | M3 | Đồng bộ tài liệu (`DATABASE_CONTRACT.md`, `README.md`, `services-py/README.md`, `API_CONTRACT.md`, `admin/js/config.js`, tạo `ARCHITECTURE.md`) | DONE | Updated all 5 docs/configs to Python/FastAPI/SQLite WAL/RBAC and created root `ARCHITECTURE.md` (`M3_OK`) | `3e655fd` |
-| M4 | Viết 3 runbook 1 trang (`ORPHAN_PAYMENT`, backup/restore SQLite, xoay vòng secrets) + script backup SQLite | DONE | Created 3 runbooks in `docs/runbooks/` + `scripts/backup-sqlite.{ps1,sh}`; verified `backup-sqlite.ps1` backed up all 6 DBs with `integrity_check=ok` (`M4_BACKUP_OK`) | `M4_COMMIT` |
-| M5 | Client/Admin production chỉ gọi qua Gateway (bỏ hardcode `:5001-:5006` ngoài dev) | TODO | — | — |
+| M4 | Viết 3 runbook 1 trang (`ORPHAN_PAYMENT`, backup/restore SQLite, xoay vòng secrets) + script backup SQLite | DONE | Created 3 runbooks in `docs/runbooks/` + `scripts/backup-sqlite.{ps1,sh}`; verified `backup-sqlite.ps1` backed up all 6 DBs with `integrity_check=ok` (`M4_BACKUP_OK`) | `5fefbc4` |
+| M5 | Client/Admin production chỉ gọi qua Gateway (bỏ hardcode `:5001-:5006` ngoài dev) | DONE | Updated `client/js/config.js`, `admin/js/config.js`, `gateway/nginx.conf` (`/admin/`), `docker-compose.prod.yml`; verified `M5_GATEWAY_CONFIG_OK` & `M5_COMPOSE_OK` | `ef3d255` |
 
 ---
 
 ## Phát sinh (nếu có)
-*(Chưa có)*
+| ID | Mô tả | Trạng thái | Bằng chứng kiểm chứng | Commit |
+|---|---|---|---|---|
+| D1 | Đồng bộ `--seed` cho `booking/Dockerfile` (tránh `booking.id=1` đè `payment` seed `bookingId=1` khi chạy volume trống), nới burst rate-limit `/api/login` Nginx (`30r/m burst=20`), sửa mã ghế hợp lệ `A1..F10` trong `run_tests.py` & `test_e2e.py`, thêm `tests/ui/check_static_ui.py` | DONE | Docker empty-volume stack (`JWT_REQUIRED=true`, `INTERNAL_KEY`, `OTP_REQUIRED=true`): `run_tests.py --otp --jwt` **77/77 pass**, E2E HTTP **10/10 pass**, live 50-race **1×201 + 49×409**, `--expect-down payment` **3/3 pass**, `UI_STATIC_DOD_ALL_OK` | `de74ac9` |
