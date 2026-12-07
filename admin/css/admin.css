@@ -81,7 +81,8 @@
   --bs-border-color: var(--cinema-border);
 }
 
-[data-bs-theme="light"] .sidebar h1 {
+[data-bs-theme="light"] .sidebar h1,
+[data-bs-theme="light"] .sidebar .sidebar-brand {
   color: var(--cinema-text);
 }
 [data-bs-theme="light"] .bg-dark {
@@ -154,6 +155,7 @@
 [data-bs-theme="light"] .sidebar a:hover,
 [data-bs-theme="light"] .sidebar-toggle-btn:hover,
 [data-bs-theme="light"] .soa-search-clear:hover,
+[data-bs-theme="light"] .page-title h1,
 [data-bs-theme="light"] .page-title h2,
 [data-bs-theme="light"] .card-head h3,
 [data-bs-theme="light"] .stat .v,
@@ -241,7 +243,8 @@ small { color: var(--cinema-text-muted); }
   margin-bottom: 22px;
 }
 
-.sidebar h1 {
+.sidebar h1,
+.sidebar .sidebar-brand {
   font-size: 16px;
   color: #fff;
   margin: 0;
@@ -254,7 +257,8 @@ small { color: var(--cinema-text-muted); }
   overflow: hidden;
 }
 
-.sidebar h1 .logo {
+.sidebar h1 .logo,
+.sidebar .sidebar-brand .logo {
   width: 32px;
   height: 32px;
   border-radius: 9px;
@@ -267,7 +271,8 @@ small { color: var(--cinema-text-muted); }
   flex-shrink: 0;
 }
 
-.sidebar h1 small {
+.sidebar h1 small,
+.sidebar .sidebar-brand small {
   display: block;
   font-size: 11px;
   font-weight: 500;
@@ -398,6 +403,7 @@ small { color: var(--cinema-text-muted); }
   gap: 16px;
   flex-wrap: wrap;
 }
+.page-title h1,
 .page-title h2 {
   margin: 0 0 4px;
   font-size: 26px;
@@ -985,7 +991,7 @@ body.admin-locked .main {
   .sidebar.collapsed a { justify-content: flex-start; padding: 10px 12px; }
   .sidebar.collapsed a .dot { position: static; }
   .main { padding: 20px 16px 40px; }
-  .page-title h2 { font-size: 22px; }
+  .page-title h1, .page-title h2 { font-size: 22px; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .stat { padding: 14px; }
   .stat .v { font-size: 22px; }
@@ -1329,6 +1335,22 @@ body.admin-locked .main {
 @media (max-width: 1100px) {
   .dash-analytics-grid { grid-template-columns: minmax(0, 1fr); }
   .dash-3col { grid-template-columns: minmax(0, 1fr); }
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 9999;
+  padding: 10px 16px;
+  background: #f5b301;
+  color: #0b0d12;
+  font-weight: 700;
+  border-radius: 8px;
+  text-decoration: none;
+}
+.skip-link:focus {
+  left: 12px;
 }
 
 tr.clickable:focus-visible,

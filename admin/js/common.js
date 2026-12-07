@@ -581,16 +581,17 @@
     if (!isAuthed) document.body.classList.add("admin-locked");
 
     app.outerHTML =
+      '<a class="skip-link" href="#main-content">Chuyển tới nội dung chính</a>' +
       '<div class="layout">' +
         '<div class="mobilebar">' +
           '<b>🎬 Admin SOA Cinema</b>' +
           '<button class="small btn-outline-light" id="nav-toggle" aria-label="Mở menu">' + icon("menu") + "</button>" +
         "</div>" +
 
-        '<nav class="sidebar ' + (isCollapsed ? "collapsed" : "") + '" id="sidebar">' +
+        '<nav class="sidebar ' + (isCollapsed ? "collapsed" : "") + '" id="sidebar" aria-label="Điều hướng quản trị">' +
           '<div class="sidebar-header">' +
-            '<h1><span class="logo">▶</span><span>SOA<b>Cinema</b><small>Bảng quản trị</small></span></h1>' +
-            '<button class="sidebar-toggle-btn d-none d-md-grid" id="sidebar-toggle" title="Thu gọn / Mở rộng">' + icon("collapse", 14) + "</button>" +
+            '<div class="sidebar-brand"><span class="logo">▶</span><span>SOA<b>Cinema</b><small>Bảng quản trị</small></span></div>' +
+            '<button class="sidebar-toggle-btn d-none d-md-grid" id="sidebar-toggle" title="Thu gọn / Mở rộng" aria-label="Thu gọn hoặc mở rộng thanh điều hướng">' + icon("collapse", 14) + "</button>" +
           "</div>" +
           '<div class="sidebar-nav">' +
             '<div class="group">Hệ thống</div>' +
@@ -609,11 +610,11 @@
           "</div>" +
         "</nav>" +
 
-        '<main class="main">' +
+        '<main class="main" id="main-content" tabindex="-1">' +
           '<div class="page-title">' +
             '<div>' +
               '<div class="crumb">' + (svc ? "Quản lý · " + esc(svc.label) : "Quản trị") + "</div>" +
-              "<h2>" + esc(title) + "</h2>" +
+              "<h1>" + esc(title) + "</h1>" +
               '<div class="sub">' + esc(subtitle || "") + "</div>" +
             "</div>" +
             '<div id="page-actions"></div>' +
@@ -623,7 +624,7 @@
         "</main>" +
       "</div>" +
 
-      '<div id="toasts"></div>' +
+      '<div id="toasts" aria-live="polite" aria-atomic="true"></div>' +
 
       '<!-- Modal CRUD -->' +
       '<div class="modal-bg" id="modal-bg"><div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"></div></div>' +
@@ -915,7 +916,7 @@
     var drawerBg = document.getElementById("drawer-bg");
     if (loginModal && loginModal.style.display !== "none") activeContainer = loginModal;
     else if (modalBg && modalBg.classList.contains("open")) activeContainer = document.getElementById("modal");
-    else if (drawerBg && drawerBg.classList.contains("open")) activeContainer = document.getElementById("drawer");
+    else if (drawerBg && drawerBg.classList.contains("open")) activeContainer = drawerBg.querySelector(".drawer");
     if (!activeContainer) return;
     var items = _focusablesIn(activeContainer);
     if (!items.length) return;
@@ -937,15 +938,16 @@
     var html = '<h3 id="modal-title">' + esc(opts.title) + "</h3>" +
       (opts.subtitle ? '<p class="modal-sub">' + esc(opts.subtitle) + "</p>" : "") +
       '<form id="modal-form" novalidate>' + opts.fields.map(function (f) {
+        var fid = "mf-" + String(f.name || "").replace(/[^A-Za-z0-9_-]/g, "");
         var v = (opts.values && opts.values[f.name] != null) ? opts.values[f.name] : (f.value != null ? f.value : "");
         var input = f.type === "select"
-          ? '<select name="' + f.name + '">' + f.options.map(function (o) {
+          ? '<select id="' + fid + '" name="' + f.name + '">' + f.options.map(function (o) {
               var ov = o.value != null ? o.value : o;
               var ol = o.label != null ? o.label : o;
               return '<option value="' + esc(ov) + '"' + (String(ov) === String(v) ? " selected" : "") + ">" + esc(ol) + "</option>";
             }).join("") + "</select>"
-          : '<input name="' + f.name + '" type="' + (f.type || "text") + '" value="' + esc(v) + '" placeholder="' + esc(f.placeholder || "") + '"' + (f.required ? " required" : "") + (f.min != null ? ' min="' + f.min + '"' : "") + (f.minlength != null ? ' minlength="' + f.minlength + '"' : "") + (f.maxlength != null ? ' maxlength="' + f.maxlength + '"' : "") + ">";
-        return '<div class="field"><label>' + esc(f.label) + (f.required ? ' <span style="color:var(--cinema-red)">*</span>' : "") + "</label>" + input + (f.hint ? '<div class="hint">' + esc(f.hint) + "</div>" : "") + "</div>";
+          : '<input id="' + fid + '" name="' + f.name + '" type="' + (f.type || "text") + '" value="' + esc(v) + '" placeholder="' + esc(f.placeholder || "") + '"' + (f.required ? " required" : "") + (f.min != null ? ' min="' + f.min + '"' : "") + (f.minlength != null ? ' minlength="' + f.minlength + '"' : "") + (f.maxlength != null ? ' maxlength="' + f.maxlength + '"' : "") + ">";
+        return '<div class="field"><label for="' + fid + '">' + esc(f.label) + (f.required ? ' <span style="color:var(--cinema-red)" aria-hidden="true">*</span>' : "") + "</label>" + input + (f.hint ? '<div class="hint">' + esc(f.hint) + "</div>" : "") + "</div>";
       }).join("") +
       '<div class="actions"><button type="button" class="secondary" id="m-cancel">Hủy</button><button type="submit" id="m-ok">' + esc(opts.submitLabel || "Lưu") + "</button></div></form>";
 
@@ -1016,7 +1018,7 @@
     document.getElementById("drawer-title").textContent = title;
     var body = document.getElementById("drawer-body");
     document.getElementById("drawer-bg").classList.add("open");
-    var closeBtn = document.getElementById("d-close");
+    var closeBtn = document.getElementById("drawer-close");
     if (closeBtn) closeBtn.focus();
     if (html && typeof html.then === "function") {
       loading(body, 6);

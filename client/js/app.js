@@ -919,7 +919,7 @@
         '<span class="badge bg-warning text-dark px-2 py-1"><i class="bi bi-star-fill"></i> Phim nổi bật</span>' +
         age +
         '</div>' +
-        '<h1 class="slide-title">' + esc(m.title) + "</h1>" +
+        '<' + (idx === 0 ? 'h1' : 'h2') + ' class="slide-title">' + esc(m.title) + "</" + (idx === 0 ? 'h1' : 'h2') + ">" +
         (m.titleVi && m.titleVi !== m.title ? '<p class="slide-subtitle text-secondary mb-2">' + esc(m.titleVi) + "</p>" : "") +
         '<div class="slide-meta mb-3">' +
         '<span class="chip">' + genreIcon(m.genre) + " " + esc(m.genre) + "</span>" +

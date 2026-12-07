@@ -108,8 +108,8 @@
 |---|---|---|---|---|
 | W1 | Tương phản >= 4.5:1 (`--cinema-text-dim` `#94a3b8`, `--cinema-gold` light `#b45309`, `.age-*`) + script kiểm tra | DONE | `python tests/ui/check_wcag_contrast.py`: all 22 pairs >= 4.5:1 (`W1_CONTRAST_ALL_PASS`) | `b83510c` |
 | W2 | Bàn phím: `<tr class="clickable">` tabindex+Enter/Space; bỏ lồng `<button>` trong `<a>`; `:focus-within` overlay; `:focus-visible` | DONE | Added keyboard row activation in `common.js`, stretched-link `<article class="mcard">` in `app.js`, `:focus-within` & `:focus-visible` (`W2_OK`) | `34eb8e2` |
-| W3 | Focus trap + trả focus cho modal/drawer Admin; chặn phím mũi tên carousel khi đang nhập input; polling giữ focus | DONE | Global Tab focus trap + drawer focus restore in `common.js`; carousel ignores arrow keys in inputs; `my()` polling preserves focus (`W3_OK`) | `W3_COMMIT` |
-| W4 | `<label for>` tự động trong `openForm()` và các field thiếu; `aria-live="polite"` `#toasts`; 1 `<h1>`/trang; skip-to-content | TODO | — | — |
+| W3 | Focus trap + trả focus cho modal/drawer Admin; chặn phím mũi tên carousel khi đang nhập input; polling giữ focus | DONE | Global Tab focus trap + drawer focus restore in `common.js`; carousel ignores arrow keys in inputs; `my()` polling preserves focus (`W3_OK`) | `c4a4cef` |
+| W4 | `<label for>` tự động trong `openForm()` và các field thiếu; `aria-live="polite"` `#toasts`; 1 `<h1>`/trang; skip-to-content | DONE | Auto `id`/`for` in `openForm()`, `for="f-movie"`, `aria-live="polite"` `#toasts`, single `<h1>` per page (Hero & Admin), `.skip-link` (`W4_OK`) | `W4_COMMIT` |
 | W5 | Vùng chạm >= 24×24px (44px mobile): `.soa-search-clear`, indicator hero, ghế 390px | TODO | — | — |
 
 ### Responsive & Hiệu năng cảm nhận

@@ -1276,6 +1276,22 @@ main#view {
   opacity: 1;
   pointer-events: auto;
 }
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 9999;
+  padding: 10px 16px;
+  background: #f5b301;
+  color: #0b0d12;
+  font-weight: 700;
+  border-radius: 8px;
+  text-decoration: none;
+}
+.skip-link:focus {
+  left: 12px;
+}
+
 .mcard-trailer-btn,
 .mcard-overlay-cta {
   position: relative;
