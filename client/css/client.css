@@ -1042,23 +1042,43 @@ main#view {
 }
 .indicator-bar {
   width: 44px;
-  height: 5px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
   border-radius: 3px;
-  background: rgba(255, 255, 255, 0.22);
+  background: transparent;
   border: none;
-  padding: 0;
+  padding: 9px 0;
   overflow: hidden;
   cursor: pointer;
-  transition: width 0.3s ease, background-color 0.3s ease;
+  transition: width 0.3s ease;
   position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.indicator-bar::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 6px;
+  transform: translateY(-50%);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.25);
 }
 .indicator-bar.active {
   width: 72px;
-  background: rgba(255, 255, 255, 0.3);
+}
+.indicator-bar.active::before {
+  background: rgba(255, 255, 255, 0.34);
 }
 .indicator-progress {
+  position: relative;
+  z-index: 1;
   display: block;
-  height: 100%;
+  height: 6px;
+  border-radius: 3px;
   width: 0%;
   background: var(--cinema-gold);
 }
@@ -1478,13 +1498,15 @@ button:focus-visible {
 }
 .soa-search-clear {
   position: absolute;
-  right: 10px;
+  right: 8px;
   top: 50%;
   transform: translateY(-50%);
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.12);
   border: none;
-  width: 20px;
-  height: 20px;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
   border-radius: 50%;
   color: var(--cinema-text-muted);
   font-size: 14px;
@@ -2628,13 +2650,17 @@ html, body {
   .brand-mark { width: 30px; height: 30px; font-size: 12px; }
   .panel { padding: 14px; border-radius: 14px; }
   .soa-stepper-list { overflow-x: auto; gap: 6px; padding-bottom: 4px; }
-  .seat-row { gap: clamp(2px, 0.8vw, 5px); }
-  .seat-row .aisle { width: clamp(6px, 2.2vw, 14px); }
+  .hall { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
+  .hall-in { width: max-content; margin: 0 auto; }
+  .seat-row { gap: 5px; }
+  .seat-row .aisle { width: 12px; }
   .seat-btn {
-    width: clamp(24px, 7vw, 34px);
-    height: clamp(24px, 7vw, 34px);
-    font-size: clamp(10px, 2.7vw, 12px);
-    border-radius: 6px;
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+    font-size: 12px;
+    border-radius: 7px;
   }
   .seat-legend { gap: 12px 16px; }
   .seat-legend .seat-btn { width: 32px; height: 32px; font-size: 11px; }
