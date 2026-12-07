@@ -24,6 +24,7 @@
   --cinema-gold: #f5b301;
   --cinema-gold-hover: #ffcf4d;
   --cinema-gold-glow: rgba(245, 179, 1, 0.28);
+  --cinema-accent: var(--cinema-gold);
   --cinema-red: #e50914;
   --cinema-red-hover: #ff2d38;
 
@@ -79,6 +80,7 @@
   --cinema-gold: #d97706;
   --cinema-gold-hover: #b45309;
   --cinema-gold-glow: rgba(217, 119, 6, 0.2);
+  --cinema-accent: var(--cinema-gold);
 
   --bs-body-bg: var(--cinema-bg);
   --bs-body-color: var(--cinema-text);
@@ -2340,11 +2342,71 @@ main#view {
 /* =============================================================================
    9. TIỆN ÍCH, SKELETON & ANIMATIONS
 ============================================================================= */
+.skel,
 .skel-loader {
   background: linear-gradient(90deg, var(--cinema-surface-2) 25%, var(--cinema-surface-3) 50%, var(--cinema-surface-2) 75%);
   background-size: 200% 100%;
   animation: skelShimmer 1.5s infinite;
   border-radius: var(--cinema-radius-sm);
+}
+
+/* C1: Trạng thái trống/lỗi, panel desktop, badge trạng thái dark mode, nút ghost & thẻ đếm ngược giữ ghế */
+.state {
+  background: var(--cinema-surface-1);
+  border: 1px solid var(--cinema-border);
+  border-radius: var(--cinema-radius);
+  padding: 40px 24px;
+  text-align: center;
+  max-width: 560px;
+  margin: 24px auto;
+}
+.state .big {
+  font-size: 44px;
+  line-height: 1.1;
+  margin-bottom: 12px;
+}
+.panel {
+  background: var(--cinema-surface-1);
+  border: 1px solid var(--cinema-border);
+  border-radius: var(--cinema-radius);
+  padding: 20px;
+}
+.badge.status-PAID {
+  background: rgba(16, 185, 129, 0.18);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+.badge.status-PENDING {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+.badge.status-CANCELLED {
+  background: rgba(239, 68, 68, 0.18);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+}
+.btn-ghost {
+  background: transparent;
+  color: var(--cinema-text);
+  border: 1px solid var(--cinema-border);
+  border-radius: var(--cinema-radius-sm);
+  padding: 8px 14px;
+  font-weight: 600;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.btn-ghost:hover,
+.btn-ghost:focus-visible {
+  background: var(--cinema-surface-2);
+  border-color: var(--cinema-border-light);
+  color: var(--cinema-text);
+}
+.hold-countdown-card {
+  background: var(--cinema-surface-1);
+  border: 1px solid var(--cinema-border);
+  border-radius: var(--cinema-radius);
+  padding: 14px 16px;
+  box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.45);
 }
 @keyframes skelShimmer {
   0% { background-position: 200% 0; }
