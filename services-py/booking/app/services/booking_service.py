@@ -11,7 +11,7 @@ import asyncio
 import logging
 from datetime import datetime, timedelta
 
-from app.core import clock, config
+from app.core import clock, config, metrics
 from app.core.errors import BookingError, validation_error
 from app.entities import (
     CANCELLED,
@@ -109,6 +109,7 @@ class BookingService:
             else:
                 logger.warning("Đơn #%d hết hạn nhưng Payment không xác minh được -> hoãn hủy", booking.id)
         if cancelled:
+            metrics.inc_seat_hold_expired(cancelled)
             logger.info("%d đơn hết hạn giữ ghế -> CANCELLED", cancelled)
         return cancelled
 
@@ -613,6 +614,7 @@ class BookingService:
         """Nếu đơn đã CANCELLED nhưng Payment có giao dịch PAID -> ghi log ORPHAN_PAYMENT (không tự sửa)."""
         state, outcome, paid_amount, _ = await self._reconcile_status(booking, "BANK_TRANSFER", None)
         if state == RECONCILE_COVERED:
+            metrics.inc_orphan_payment()
             logger.error(
                 "ORPHAN_PAYMENT bookingId=%d amount=%s tx=%s",
                 booking.id,

@@ -4,10 +4,12 @@
 Body được Controller tự đọc để giữ đúng thông báo lỗi của hợp đồng, nên phải khai báo tay cho Swagger.
 """
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
 from app.api.deps import get_booking_controller
 from app.controllers import BookingController
+from app.core import metrics
 from app.schemas import (
     CancelBookingRequest,
     CreateBookingRequest,
@@ -37,6 +39,11 @@ def health_live():
 @api_router.get("/health/ready", include_in_schema=False)
 def health_ready(controller: BookingController = Depends(get_booking_controller)):
     return controller.health()
+
+
+@api_router.get("/metrics", include_in_schema=False)
+def prometheus_metrics():
+    return PlainTextResponse(metrics.render_prometheus(), media_type="text/plain; version=0.0.4; charset=utf-8")
 
 
 @api_router.post(

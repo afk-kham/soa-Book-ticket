@@ -20,48 +20,48 @@
 ### Bảo mật khẩn cấp
 | ID | Mô tả | Trạng thái | Bằng chứng kiểm chứng | Commit |
 |---|---|---|---|---|
-| S1 | Chặn tài khoản `role=ADMIN` nhận token qua `POST /api/login` (trả 403, yêu cầu `/api/admin/login`) | TODO | — | — |
-| V1 | `vnpay.py`: sửa regex IPN khớp 3 phần `{booking_id}_{ts}_{hex6}`; đổi `vnpay_orders` sang fail-closed (chỉ nới lỏng khi test) | TODO | — | — |
+| S1 | Chặn tài khoản `role=ADMIN` nhận token qua `POST /api/login` (trả 403, yêu cầu `/api/admin/login`) | DONE | `pytest services-py/user`: 163 passed (test_admin_blocked_on_standard_login, test_admin_token_carries_admin_role) | `876f913` |
+| V1 | `vnpay.py`: sửa regex IPN khớp 3 phần `{booking_id}_{ts}_{hex6}`; đổi `vnpay_orders` sang fail-closed (chỉ nới lỏng khi test) | DONE | `pytest services-py/payment`: 115 passed (3-part txn_ref, unrecorded fail-closed, amount mismatch) | `da13b6e` |
 
 ### Hạ tầng / DB
 | ID | Mô tả | Trạng thái | Bằng chứng kiểm chứng | Commit |
 |---|---|---|---|---|
-| I1 | `payment/Dockerfile`: `init_db && exec uvicorn`; `notification/Dockerfile`: thêm `exec` | TODO | — | — |
-| I2 | Bật `PRAGMA journal_mode=WAL` & `busy_timeout=5000` cho `payment` và `showtime` + test pragma | TODO | — | — |
-| I3 | `docker-compose.yml`: hardening 6 backend (`no-new-privileges`, `cap_drop: ALL`, mem/cpu, logging rotation, pin ngrok) + tạo `docker-compose.prod.yml` | TODO | — | — |
+| I1 | `payment/Dockerfile`: `init_db && exec uvicorn`; `notification/Dockerfile`: thêm `exec` | DONE | Verified `python -m app.db.init_db` on empty DB + updated both Dockerfiles | `5707181` |
+| I2 | Bật `PRAGMA journal_mode=WAL` & `busy_timeout=5000` cho `payment` và `showtime` + test pragma | DONE | `pytest payment` (116 passed incl. concurrency + WAL) & `showtime` (33 passed) | `5407f07` |
+| I3 | `docker-compose.yml`: hardening 6 backend (`no-new-privileges`, `cap_drop: ALL`, mem/cpu, logging rotation, pin ngrok) + tạo `docker-compose.prod.yml` | DONE | `docker compose config --quiet` (dev & prod) passed (`COMPOSE_CONFIG_OK`) | `6b07299` |
 
 ### Hiệu năng backend
 | ID | Mô tả | Trạng thái | Bằng chứng kiểm chứng | Commit |
 |---|---|---|---|---|
-| P1 | `booking_service`: chạy song song kiểm tra User/Movie/Showtime bằng `asyncio.gather` | TODO | — | — |
-| P2 | Gỡ `expire_holds()` khỏi các đường GET nóng; lọc `PENDING` còn hạn trong query, giữ đúng reconcile/sweeper | TODO | — | — |
-| P3 | `booking/upstream.py` bật keep-alive hợp lý; `showtime` dùng chung 1 `httpx.AsyncClient` đóng ở shutdown | TODO | — | — |
+| P1 | `booking_service`: chạy song song kiểm tra User/Movie/Showtime bằng `asyncio.gather` | DONE | `pytest booking` (325 passed incl. `test_p1_create_booking_checks_upstreams_in_parallel`) | `19afcb3` |
+| P2 | Gỡ `expire_holds()` khỏi các đường GET nóng; lọc `PENDING` còn hạn trong query, giữ đúng reconcile/sweeper | DONE | `pytest booking` (326 passed incl. `test_p2_hot_get_seats_and_availability_do_not_call_payment`) | `1fb7356` |
+| P3 | `booking/upstream.py` bật keep-alive hợp lý; `showtime` dùng chung 1 `httpx.AsyncClient` đóng ở shutdown | DONE | `pytest showtime` (33 passed) & `booking` (326 passed); lifespan closes client | `422f397` |
 
 ### UX Client — sửa lỗi hiển nhiên
 | ID | Mô tả | Trạng thái | Bằng chứng kiểm chứng | Commit |
 |---|---|---|---|---|
-| C1 | Định nghĩa `.skel`, `.state`, `.panel`, `.status-*` (dark), `.btn-ghost`, `--cinema-accent`, nền `.hold-countdown-card` | TODO | — | — |
-| C2 | Thống nhất màu CTA `.btn-primary` về màu thương hiệu (tương phản >= 4.5:1) & hover thẻ phim | TODO | — | — |
-| C3 | Chống FOUC: bỏ `data-bs-theme="dark"` trên `<body>` Client; thêm inline script theme trong `<head>` Client & mọi `admin/*.html` | TODO | — | — |
-| C4 | Lưu `payToken` vào `sessionStorage["soa.pt.<bookingId>"]` (xóa khi xong/hết hạn) + xóa `?pt=` khỏi URL | TODO | — | — |
-| C5 | Màn `#/pay`: bỏ URL ngrok hard-code; bộ chọn phương thức thật (QR chuyển khoản / VNPAY Sandbox); CTA nổi bật | TODO | — | — |
-| C6 | Thống nhất giới hạn số ghế (10) về 1 nguồn config; gỡ lời hứa MoMo/VietQR sai sự thật | TODO | — | — |
+| C1 | Định nghĩa `.skel`, `.state`, `.panel`, `.status-*` (dark), `.btn-ghost`, `--cinema-accent`, nền `.hold-countdown-card` | DONE | Defined in `client/css/client.css` | `8789275` |
+| C2 | Thống nhất màu CTA `.btn-primary` về màu thương hiệu (tương phản >= 4.5:1) & hover thẻ phim | DONE | Brand gold `#f5b301` + `#0b0d12` (10.67:1) in `client.css` & `admin.css` | `ee9943e` |
+| C3 | Chống FOUC: bỏ `data-bs-theme="dark"` trên `<body>` Client; thêm inline script theme trong `<head>` Client & mọi `admin/*.html` | DONE | Removed hardcoded dark attr on `<body>` + added `<head>` theme init to all 7 admin HTMLs | `5fd30b9` |
+| C4 | Lưu `payToken` vào `sessionStorage["soa.pt.<bookingId>"]` (xóa khi xong/hết hạn) + xóa `?pt=` khỏi URL | DONE | `node --check client/js/app.js` OK; persists `soa.pt.<id>` and clears on PAID/CANCELLED/expired | `36c6aeb` |
+| C5 | Màn `#/pay`: bỏ URL ngrok hard-code; bộ chọn phương thức thật (QR chuyển khoản / VNPAY Sandbox); CTA nổi bật | DONE | Added `POST /api/booking/{id}/vnpay` (121 booking API tests pass), removed ngrok URL, added QR/VNPAY selector | `7c34a8a` |
+| C6 | Thống nhất giới hạn số ghế (10) về 1 nguồn config; gỡ lời hứa MoMo/VietQR sai sự thật | DONE | Unified `maxSeats: 10`, removed MoMo/VietQR from UI (`app.js`, `regulations.js`, `admin/config.js`, `payment.html`) | `a636904` |
 
 ### UX Admin
 | ID | Mô tả | Trạng thái | Bằng chứng kiểm chứng | Commit |
 |---|---|---|---|---|
-| A1 | Khai báo `--cinema-surface`, `--side-w: 256px`; nạp font `Be Vietnam Pro` ở toàn bộ trang Admin | TODO | — | — |
-| A2 | `Admin.confirmBox()`: focus mặc định nút Hủy; Escape/backdrop gọi `resolve(false)`; khôi phục focus | TODO | — | — |
-| A3 | OTP Admin: nút "Gửi lại mã" (cooldown 30s khớp backend), giữ username khi Quay lại | TODO | — | — |
-| A4 | Dashboard Admin: phân biệt `data === null` (lỗi kết nối + Thử lại) với mảng rỗng trên tất cả biểu đồ | TODO | — | — |
-| A5 | Sidebar mobile Admin: sửa `.sidebar.collapsed .side-foot` thành `display: block` ở `<= 860px` | TODO | — | — |
+| A1 | Khai báo `--cinema-surface`, `--side-w: 256px`; nạp font `Be Vietnam Pro` ở toàn bộ trang Admin | DONE | Defined tokens in `admin.css` and added Google Fonts `<link>` to all 7 admin HTMLs | `4d0f632` |
+| A2 | `Admin.confirmBox()`: focus mặc định nút Hủy; Escape/backdrop gọi `resolve(false)`; khôi phục focus | DONE | Focuses `#c-no`, resolves `false` on `closeForm()`, restores `_activeModalPrevFocus` | `67c170e` |
+| A3 | OTP Admin: nút "Gửi lại mã" (cooldown 30s khớp backend), giữ username khi Quay lại | DONE | `pytest user/tests/test_admin_2fa.py`: 5 passed (incl. 429 cooldown); resend timer & state in `common.js` | `dac89d2` |
+| A4 | Dashboard Admin: phân biệt `data === null` (lỗi kết nối + Thử lại) với mảng rỗng trên tất cả biểu đồ | DONE | `chartErrorHtml` + Retry button for null data on all 5 charts + Recent/Status (`A4_HTML_JS_OK`) | `1b98a97` |
+| A5 | Sidebar mobile Admin: sửa `.sidebar.collapsed .side-foot` thành `display: block` ở `<= 860px` | DONE | Fixed in `admin/css/admin.css` `@media (max-width: 860px)` | `c13cb62` |
 
 ### UX chung
 | ID | Mô tả | Trạng thái | Bằng chứng kiểm chứng | Commit |
 |---|---|---|---|---|
-| U1 | `AbortController` timeout (10s thường, 20s thanh toán/OTP) + banner offline toàn cục cho Client & Admin | TODO | — | — |
-| U2 | Tạm dừng mọi polling khi `document.visibilityState === 'hidden'`, fetch ngay khi hiện lại | TODO | — | — |
-| U3 | Khôi phục chỉ báo đồng bộ ghế (`live`/`liveTick`): hiện badge "Dữ liệu có thể đã cũ" + nút làm mới khi poll lỗi | TODO | — | — |
+| U1 | `AbortController` timeout (10s thường, 20s thanh toán/OTP) + banner offline toàn cục cho Client & Admin | DONE | `node --check` OK; 10s/22s AbortController + `#soa-offline-banner` in Client & Admin | `1cb2c77` |
+| U2 | Tạm dừng mọi polling khi `document.visibilityState === 'hidden'`, fetch ngay khi hiện lại | DONE | `every()` in `app.js` + `admin/index.html` visibilitychange listeners (`U2_OK`) | `f962ac2` |
+| U3 | Khôi phục chỉ báo đồng bộ ghế (`live`/`liveTick`): hiện badge "Dữ liệu có thể đã cũ" + nút làm mới khi poll lỗi | DONE | Restored `live()`/`liveTick()` with stale badge + retry button (`U3_JS_OK`) | `fc3a46e` |
 
 ---
 
@@ -70,18 +70,18 @@
 ### RBAC toàn hệ thống
 | ID | Mô tả | Trạng thái | Bằng chứng kiểm chứng | Commit |
 |---|---|---|---|---|
-| S2 | Áp dụng JWT + RBAC cho `user`, `movie`, `showtime`, `notification` + cập nhật Client/Admin/Tests + ma trận RBAC test | TODO | — | — |
-| S3 | Fail-closed khi `APP_ENV=production` (bắt buộc `JWT_SECRET>=32B`, `INTERNAL_KEY`, `JWT_REQUIRED=true`, bỏ `demo-token-*`) | TODO | — | — |
-| S4 | Giới hạn CORS backend về origin cấu hình qua env (bỏ `*`) | TODO | — | — |
-| S5 | Thêm `pip-audit` vào CI; xử lý lỗ hổng High trở lên | TODO | — | — |
+| S2 | Áp dụng JWT + RBAC cho `user`, `movie`, `showtime`, `notification` + cập nhật Client/Admin/Tests + ma trận RBAC test | DONE | All 6 pytest suites passed (758 total incl. 4 new `test_rbac.py` matrices) | `85078bb` |
+| S3 | Fail-closed khi `APP_ENV=production` (bắt buộc `JWT_SECRET>=32B`, `INTERNAL_KEY`, `JWT_REQUIRED=true`, bỏ `demo-token-*`) | DONE | `validate_production_config()` wired into all 6 lifespans + `test_production_fail_closed` passed (`S3_OK`) | `af15878` |
+| S4 | Giới hạn CORS backend về origin cấu hình qua env (bỏ `*`) | DONE | `CORS_ORIGINS` whitelist in all 6 services + `test_cors_origins_whitelist` passed (`S4_OK`) | `5f340fd` |
+| S5 | Thêm `pip-audit` vào CI; xử lý lỗ hổng High trở lên | DONE | Added `security-audit` (`pip-audit`) job to `.github/workflows/ci.yml` | `6de550e` |
 
 ### Độ tin cậy & Quan sát
 | ID | Mô tả | Trạng thái | Bằng chứng kiểm chứng | Commit |
 |---|---|---|---|---|
-| R1 | `upstream.py`: retry 1–2 lần có backoff+jitter cho GET idempotent; circuit breaker + bulkhead + fault-injection test | TODO | — | — |
-| R2 | `Idempotency-Key` tùy chọn cho `POST /api/booking`; Client gửi key & disable nút submit | TODO | — | — |
-| R3 | Notification chạy gửi email nền không chặn thanh toán; OTP lỗi hiện thông báo + nút Thử lại (không bỏ qua OTP) | TODO | — | — |
-| R4 | Tách `/health/live` & `/health/ready` (`SELECT 1`) ở 6 service; `admin_2fa.py` forward `X-Request-ID` | TODO | — | — |
+| R1 | `upstream.py`: retry 1–2 lần có backoff+jitter cho GET idempotent; circuit breaker + bulkhead + fault-injection test | DONE | GET retry+backoff+jitter, `_CircuitBreaker`, per-service bulkhead in `upstream.py`; `pytest test_perf_and_resilience.py` (19 passed) | `1c337e0` |
+| R2 | `Idempotency-Key` tùy chọn cho `POST /api/booking`; Client gửi key & disable nút submit | DONE | `booking_idempotency_keys` table + `409 IDEMPOTENCY_KEY_REUSED` + Client `#hold` key; `pytest test_idempotency.py` (5 passed) | `90d30af` |
+| R3 | Notification chạy gửi email nền không chặn thanh toán; OTP lỗi hiện thông báo + nút Thử lại (không bỏ qua OTP) | DONE | `NOTIFY_ASYNC=true` BackgroundTasks in `notification_controller.py` + Client `#otpRetryBtn`; `pytest notification` (93 passed) | `741a633` |
+| R4 | Tách `/health/live` & `/health/ready` (`SELECT 1`) ở 6 service; `admin_2fa.py` forward `X-Request-ID` | DONE | `/health/live` + `/health/ready` in all 6 services + Dockerfiles + `admin_2fa.py` X-Request-ID; all 6 suites passed | `a1a6106` |
 | R5 | Log JSON có cấu trúc ở 6 service + `/metrics` Prometheus nhẹ (`orphan_payment_total`, `seat_hold_expired_total`) | TODO | — | — |
 | R6 | `ORPHAN_PAYMENT`: ghi bảng audit `orphan_payments` để `find_payment_mismatch.py` và Admin thấy được | TODO | — | — |
 

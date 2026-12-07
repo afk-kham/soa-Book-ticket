@@ -58,3 +58,43 @@ def test_booking_forwards_request_id_to_every_partner(client, upstreams, order):
 def test_booking_generated_request_id_is_forwarded_too(client, upstreams, order):
     r = client.post("/api/booking", json=order())
     assert {c.headers.get("x-request-id") for c in upstreams.calls} == {r.headers["x-request-id"]}
+
+
+def test_r5_structured_json_log_format(caplog):
+    import json
+    from app.core.request_id import JsonLogFormatter
+
+    trace = logging.getLogger("trace")
+    trace.propagate = True
+    try:
+        with caplog.at_level(logging.INFO, logger="trace"):
+            _mini().get("/ping?secret=abc", headers={"X-Request-ID": "json-rid-1"})
+    finally:
+        trace.propagate = False
+
+    rec = next(r for r in caplog.records if r.name == "trace" and getattr(r, "rid", None) == "json-rid-1")
+    formatted = JsonLogFormatter().format(rec)
+    obj = json.loads(formatted)
+    assert obj["service"] == "mini"
+    assert obj["rid"] == "json-rid-1"
+    assert obj["method"] == "GET"
+    assert obj["path"] == "/ping"
+    assert obj["status"] == 200
+    assert isinstance(obj["latency_ms"], (int, float))
+    assert "timestamp" in obj and "+07:00" in obj["timestamp"]
+    assert "secret=abc" not in formatted
+
+
+def test_r5_prometheus_metrics_endpoint(client):
+    from app.core import metrics
+
+    before = metrics.snapshot()
+    metrics.inc_seat_hold_expired(2)
+    metrics.inc_orphan_payment(1)
+
+    res = client.get("/metrics")
+    assert res.status_code == 200
+    assert "text/plain" in res.headers["content-type"]
+    body = res.text
+    assert f"seat_hold_expired_total {before['seat_hold_expired_total'] + 2}" in body
+    assert f"orphan_payment_total {before['orphan_payment_total'] + 1}" in body
