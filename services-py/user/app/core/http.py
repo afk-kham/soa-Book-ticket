@@ -16,6 +16,8 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 
+from app.core import config
+
 logger = logging.getLogger("user-service")
 
 JSON_MEDIA_TYPE = "application/json; charset=utf-8"
@@ -73,6 +75,21 @@ def validation_message(errors: list[dict]) -> str:
     return "Dữ liệu không hợp lệ"
 
 
+def _cors_headers_for(request: Request) -> dict[str, str]:
+    raw = getattr(config, "CORS_ORIGINS", "*").strip()
+    headers = dict(CORS_HEADERS)
+    if raw == "*":
+        return headers
+    allowed = {o.strip() for o in raw.split(",") if o.strip()}
+    origin = request.headers.get("origin", "").strip()
+    if origin in allowed:
+        headers["Access-Control-Allow-Origin"] = origin
+        headers["Vary"] = "Origin"
+    else:
+        headers.pop("Access-Control-Allow-Origin", None)
+    return headers
+
+
 def register_http_handling(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def _validation_handler(request: Request, exc: RequestValidationError):
@@ -88,18 +105,19 @@ def register_http_handling(app: FastAPI) -> None:
 
     @app.middleware("http")
     async def _cors_and_safety_net(request: Request, call_next):
+        hdrs = _cors_headers_for(request)
         if request.method == "OPTIONS":  # preflight: luôn 204 theo hợp đồng
-            return Response(status_code=204, headers=CORS_HEADERS)
+            return Response(status_code=204, headers=hdrs)
         if request.method in {"POST", "PUT", "PATCH"}:
             max_bytes = 1024 * 1024
             cl = request.headers.get("content-length")
             if cl and cl.isdigit() and int(cl) > max_bytes:
-                return error(413, "Nội dung yêu cầu vượt quá 1 MiB", code="PAYLOAD_TOO_LARGE", headers=CORS_HEADERS)
+                return error(413, "Nội dung yêu cầu vượt quá 1 MiB", code="PAYLOAD_TOO_LARGE", headers=hdrs)
             chunks, total = [], 0
             async for chunk in request.stream():
                 total += len(chunk)
                 if total > max_bytes:
-                    return error(413, "Nội dung yêu cầu vượt quá 1 MiB", code="PAYLOAD_TOO_LARGE", headers=CORS_HEADERS)
+                    return error(413, "Nội dung yêu cầu vượt quá 1 MiB", code="PAYLOAD_TOO_LARGE", headers=hdrs)
                 chunks.append(chunk)
             request._body = b"".join(chunks)
         try:
@@ -110,6 +128,6 @@ def register_http_handling(app: FastAPI) -> None:
         except Exception as exc:  # noqa: BLE001 - lưới an toàn cuối cùng, không lộ chi tiết
             logger.error("Unhandled error: %s", type(exc).__name__)
             response = error(500, "Lỗi máy chủ")
-        for key, value in CORS_HEADERS.items():
+        for key, value in hdrs.items():
             response.headers[key] = value
         return response

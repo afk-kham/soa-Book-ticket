@@ -29,9 +29,10 @@ app = FastAPI(
     lifespan=_lifespan,
 )
 
+_cors_origins = ["*"] if config.CORS_ORIGINS == "*" else [o.strip() for o in config.CORS_ORIGINS.split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_cors_origins,
     allow_methods=["*"],
     allow_headers=["Content-Type", "Authorization", "Idempotency-Key"],
 )
@@ -39,19 +40,30 @@ app.add_middleware(RequestIdMiddleware, service=config.SERVICE_NAME)  # X-Reques
 app.include_router(api_router)
 
 
-def cors_headers() -> dict[str, str]:
-    return {
+def cors_headers(request: Request | None = None) -> dict[str, str]:
+    raw = getattr(config, "CORS_ORIGINS", "*").strip()
+    headers = {
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
         "Access-Control-Allow-Headers": "Content-Type, Authorization, Idempotency-Key",
         "Access-Control-Max-Age": "86400",
     }
+    if raw == "*":
+        return headers
+    allowed = {o.strip() for o in raw.split(",") if o.strip()}
+    origin = request.headers.get("origin", "").strip() if request is not None else ""
+    if origin in allowed:
+        headers["Access-Control-Allow-Origin"] = origin
+        headers["Vary"] = "Origin"
+    else:
+        headers.pop("Access-Control-Allow-Origin", None)
+    return headers
 
 
 @app.middleware("http")
 async def body_and_cors_middleware(request: Request, call_next):
     if request.method == "OPTIONS":
-        return JSONResponse(status_code=204, content=None, headers=cors_headers())
+        return JSONResponse(status_code=204, content=None, headers=cors_headers(request))
 
     if request.method in {"POST", "PUT", "PATCH"}:
         content_length = request.headers.get("content-length")
@@ -97,7 +109,7 @@ async def body_and_cors_middleware(request: Request, call_next):
             },
             headers=cors_headers(),
         )
-    for key, value in cors_headers().items():
+    for key, value in cors_headers(request).items():
         response.headers[key] = value
     return response
 

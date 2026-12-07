@@ -16,6 +16,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 from starlette.routing import Match
 
+from app.core import config
+
 logger = logging.getLogger("booking-service")
 
 JSON_MEDIA_TYPE = "application/json; charset=utf-8"
@@ -53,6 +55,21 @@ def _allowed_methods(router: APIRouter, request: Request) -> str:
     return ", ".join(sorted(methods))
 
 
+def _cors_headers_for(request: Request) -> dict[str, str]:
+    raw = getattr(config, "CORS_ORIGINS", "*").strip()
+    headers = dict(CORS_HEADERS)
+    if raw == "*":
+        return headers
+    allowed = {o.strip() for o in raw.split(",") if o.strip()}
+    origin = request.headers.get("origin", "").strip()
+    if origin in allowed:
+        headers["Access-Control-Allow-Origin"] = origin
+        headers["Vary"] = "Origin"
+    else:
+        headers.pop("Access-Control-Allow-Origin", None)
+    return headers
+
+
 def register_http_handling(app: FastAPI, router: APIRouter) -> None:
     @app.exception_handler(RequestValidationError)
     async def _validation_handler(request: Request, exc: RequestValidationError):
@@ -73,8 +90,9 @@ def register_http_handling(app: FastAPI, router: APIRouter) -> None:
 
     @app.middleware("http")
     async def _cors_and_safety_net(request: Request, call_next):
+        hdrs = _cors_headers_for(request)
         if request.method == "OPTIONS":  # preflight: luôn 204 theo hợp đồng
-            return Response(status_code=204, headers=CORS_HEADERS)
+            return Response(status_code=204, headers=hdrs)
         request.scope["path"] = request.scope["path"].rstrip("/") or "/"  # như TrimEnd('/') của mã cũ
         try:
             response = await call_next(request)
@@ -84,6 +102,6 @@ def register_http_handling(app: FastAPI, router: APIRouter) -> None:
         except Exception:  # noqa: BLE001 - lưới an toàn cuối cùng, chi tiết chỉ nằm trong log
             logger.exception("Lỗi không mong đợi")
             response = error(500, "INTERNAL_ERROR", "Lỗi máy chủ nội bộ")
-        for key, value in CORS_HEADERS.items():
+        for key, value in hdrs.items():
             response.headers[key] = value
         return response

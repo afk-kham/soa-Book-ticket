@@ -42,9 +42,10 @@ app = FastAPI(
     version="1.0.0",
     lifespan=_lifespan,
 )
+_cors_origins = ["*"] if config.CORS_ORIGINS == "*" else [o.strip() for o in config.CORS_ORIGINS.split(",") if o.strip()]
 app.add_middleware(
     NoContentPreflightCORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_cors_origins,
     allow_methods=["*"],
     allow_headers=["Content-Type", "Authorization"],
 )

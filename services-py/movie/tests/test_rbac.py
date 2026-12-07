@@ -38,3 +38,11 @@ def test_movie_rbac_matrix(client, monkeypatch):
     assert client.delete(f"/api/movies/{mid}").status_code == 401
     assert client.delete(f"/api/movies/{mid}", headers=_tok("USER")).status_code == 403
     assert client.delete(f"/api/movies/{mid}", headers=_tok("ADMIN", "admin", 1)).status_code == 200
+
+
+def test_cors_origins_whitelist(client, monkeypatch):
+    monkeypatch.setattr(config, "CORS_ORIGINS", "http://localhost:8080,http://localhost:8081")
+    r_ok = client.get("/api/movies", headers={"Origin": "http://localhost:8080"})
+    assert r_ok.headers.get("access-control-allow-origin") == "http://localhost:8080"
+    r_bad = client.get("/api/movies", headers={"Origin": "https://evil.example"})
+    assert "access-control-allow-origin" not in r_bad.headers

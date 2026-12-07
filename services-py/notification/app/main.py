@@ -37,8 +37,24 @@ app = FastAPI(title="Notification Service", version="1.0.0", lifespan=_lifespan)
 app.router.redirect_slashes = False  # "/api/notify/" phải là 404, không chuyển hướng 307
 
 
+def _cors_headers_for(request: Request) -> dict[str, str]:
+    raw = getattr(config, "CORS_ORIGINS", "*").strip()
+    headers = dict(CORS_HEADERS)
+    if raw == "*":
+        return headers
+    allowed = {o.strip() for o in raw.split(",") if o.strip()}
+    origin = request.headers.get("origin", "").strip()
+    if origin in allowed:
+        headers["Access-Control-Allow-Origin"] = origin
+        headers["Vary"] = "Origin"
+    else:
+        headers.pop("Access-Control-Allow-Origin", None)
+    return headers
+
+
 @app.middleware("http")
 async def cors_and_log(request: Request, call_next):
+    hdrs = _cors_headers_for(request)
     if request.method == "OPTIONS":
         response = Response(status_code=204)
     else:
@@ -47,7 +63,7 @@ async def cors_and_log(request: Request, call_next):
         except Exception:
             logger.exception("Lỗi không mong đợi")
             response = error_response(500, "Lỗi nội bộ")
-    response.headers.update(CORS_HEADERS)
+    response.headers.update(hdrs)
     logger.info("method=%s path=%r status=%d", request.method, request.url.path, response.status_code)
     return response
 
