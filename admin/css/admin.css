@@ -676,6 +676,18 @@ input:focus, select:focus, textarea:focus {
   background: var(--cinema-gold-hover);
   color: #0b0d12;
 }
+.btn-primary {
+  --bs-btn-color: #0b0d12;
+  --bs-btn-bg: #f5b301;
+  --bs-btn-border-color: #f5b301;
+  --bs-btn-hover-color: #0b0d12;
+  --bs-btn-hover-bg: #ffcf4d;
+  --bs-btn-hover-border-color: #ffcf4d;
+  --bs-btn-active-color: #0b0d12;
+  --bs-btn-active-bg: #d99b00;
+  --bs-btn-active-border-color: #d99b00;
+  font-weight: 700;
+}
 button.secondary {
   background: var(--cinema-surface-2);
   color: var(--cinema-text);

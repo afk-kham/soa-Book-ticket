@@ -1353,9 +1353,10 @@ main#view {
   transition: all 0.15s ease;
 }
 .mcard:hover .mcard-btn {
-  background: #b91c1c;
-  border-color: #b91c1c;
-  box-shadow: 0 4px 12px rgba(229, 9, 20, 0.4);
+  background: var(--cinema-gold-hover);
+  border-color: var(--cinema-gold-hover);
+  color: #0b0d12;
+  box-shadow: 0 4px 14px var(--cinema-gold-glow);
 }
 
 /* Nhãn độ tuổi chuẩn Việt Nam */
@@ -2407,6 +2408,23 @@ main#view {
   border-radius: var(--cinema-radius);
   padding: 14px 16px;
   box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.45);
+}
+
+/* C2: Thống nhất màu nút CTA .btn-primary về màu thương hiệu vàng + chữ tối (contrast >= 10:1) */
+.btn-primary {
+  --bs-btn-color: #0b0d12;
+  --bs-btn-bg: #f5b301;
+  --bs-btn-border-color: #f5b301;
+  --bs-btn-hover-color: #0b0d12;
+  --bs-btn-hover-bg: #ffcf4d;
+  --bs-btn-hover-border-color: #ffcf4d;
+  --bs-btn-active-color: #0b0d12;
+  --bs-btn-active-bg: #d99b00;
+  --bs-btn-active-border-color: #d99b00;
+  --bs-btn-disabled-color: #0b0d12;
+  --bs-btn-disabled-bg: #f5b301;
+  --bs-btn-disabled-border-color: #f5b301;
+  font-weight: 700;
 }
 @keyframes skelShimmer {
   0% { background-position: 200% 0; }
