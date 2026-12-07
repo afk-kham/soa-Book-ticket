@@ -346,14 +346,15 @@
     return '<span class="age-badge ' + cls + '">' + esc(age) + "</span>";
   }
 
-  function poster(m, cls) {
+  function poster(m, cls, eager) {
     m = enrichMovie(m) || { title: "Phim" };
     var srcs = getPosterSources(m);
     var isSmall = /\b(sm|is-small|ticket-poster|schedule-poster)\b/.test(cls || "");
     var age = (!isSmall && m.ageRating) ? ageBadge(m.ageRating) : "";
+    var loadAttr = eager ? ' fetchpriority="high" decoding="async"' : ' loading="lazy" decoding="async"';
     var imgTag = srcs.length
       ? '<img src="' + esc(srcs[0]) + '" data-alt="' + esc(srcs.slice(1).join("|")) + '" alt="Poster phim ' + esc(m.title) +
-      '" loading="lazy" onload="this.parentNode.classList.add(\'has-img\')" onerror="SOA_posterFail(this)">'
+      '"' + loadAttr + ' onload="this.parentNode.classList.add(\'has-img\')" onerror="SOA_posterFail(this)">'
       : "";
 
     return '<div class="poster soa-poster ' + (isSmall ? "is-small " : "") + (cls || "") + '" style="' + palette(m) + '">' +
@@ -366,14 +367,14 @@
       "</div>";
   }
 
-  function backdrop(m) {
+  function backdrop(m, defer) {
     m = enrichMovie(m) || {};
     var bg = safeImgUrl(m.backdropUrl || m.remoteBackdropUrl || m.posterUrl);
     var style = palette(m);
-    if (bg) {
+    if (bg && !defer) {
       style += ";background-image:linear-gradient(to right, rgba(10,12,19,0.92) 20%, rgba(10,12,19,0.6) 60%, rgba(10,12,19,0.85) 100%), url('" + esc(bg) + "')";
     }
-    return '<div class="hero-bg" style="' + style + '"></div>';
+    return '<div class="hero-bg"' + (bg && defer ? ' data-bg="' + esc(bg) + '"' : "") + ' style="' + style + '"></div>';
   }
 
   /* ---------- Modal Trailer YouTube Chuyên Nghiệp (M4) ---------- */
@@ -418,7 +419,6 @@
   }
 
   function initTrailerModal() {
-    loadYouTubeIframeApi();
     var el = document.getElementById("trailerModal");
     if (!el || !window.bootstrap) return;
     trailerModalInstance = new bootstrap.Modal(el);
@@ -503,6 +503,7 @@
 
   function openTrailer(title, youtubeId, backupYoutubeId) {
     if (!youtubeId && (!window.MOVIE_EXTRAS || !title)) return;
+    loadYouTubeIframeApi();
     var el = document.getElementById("trailerModal");
     var titleEl = document.getElementById("trailerTitle");
     if (!el) return;
@@ -929,7 +930,7 @@
       var desc = m.description || "Thưởng thức siêu phẩm điện ảnh với hình ảnh sắc nét và âm thanh vòm sống động tại SOA Cinema.";
 
       return '<div class="carousel-slide ' + (idx === 0 ? "active" : "") + '" data-slide-index="' + idx + '" style="' + palette(m) + '">' +
-        backdrop(m) +
+        backdrop(m, idx > 0) +
         '<div class="hero-slide-in">' +
         '<div class="slide-content">' +
         '<div class="slide-tags d-flex align-items-center gap-2 flex-wrap mb-2">' +
@@ -951,7 +952,7 @@
         "</div>" +
         "</div>" +
         '<div class="slide-poster-wrap d-none d-md-block">' +
-        poster(m, "hero-poster shadow-lg") +
+        poster(m, "hero-poster shadow-lg", idx === 0) +
         "</div>" +
         "</div>" +
         "</div>";
@@ -1124,7 +1125,16 @@
       currentIdx = idx;
 
       slides.forEach(function (s, i) {
-        s.classList.toggle("active", i === idx);
+        var on = i === idx;
+        s.classList.toggle("active", on);
+        if (on) {
+          var bgEl = s.querySelector(".hero-bg[data-bg]");
+          if (bgEl) {
+            var u = bgEl.getAttribute("data-bg");
+            if (u) bgEl.style.backgroundImage = "linear-gradient(to right, rgba(10,12,19,0.92) 20%, rgba(10,12,19,0.6) 60%, rgba(10,12,19,0.85) 100%), url('" + u.replace(/'/g, "%27") + "')";
+            bgEl.removeAttribute("data-bg");
+          }
+        }
       });
       indicators.forEach(function (bar, i) {
         bar.classList.toggle("active", i === idx);
