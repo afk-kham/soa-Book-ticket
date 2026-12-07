@@ -22,6 +22,19 @@ def health():
     return {"status": "success", "data": {"service": config.SERVICE_NAME, "port": config.PORT}}
 
 
+@api_router.get("/health/live", include_in_schema=False)
+def health_live():
+    return {"status": "success", "data": {"service": config.SERVICE_NAME, "live": True}}
+
+
+@api_router.get("/health/ready", include_in_schema=False)
+def health_ready():
+    from app.db.connection import get_connection
+    with get_connection() as conn:
+        conn.execute("SELECT 1").fetchone()
+    return {"status": "success", "data": {"service": config.SERVICE_NAME, "ready": True, "db": "ok"}}
+
+
 @api_router.get("/api/showtimes")
 async def list_showtimes(
     movie_id_camel: str | None = Query(default=None, alias="movieId"),

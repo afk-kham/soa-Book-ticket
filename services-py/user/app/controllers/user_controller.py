@@ -33,6 +33,10 @@ class UserController:
     def __init__(self, service: UserService):
         self._service = service
 
+    def health_ready(self) -> EnvelopeResponse:
+        self._service.ping()
+        return success(200, {"service": config.SERVICE_NAME, "ready": True, "db": "ok"})
+
     def register(self, body: RegisterRequest) -> EnvelopeResponse:
         try:
             user = self._service.register(body.username, body.password, body.email)

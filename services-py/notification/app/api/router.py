@@ -16,6 +16,19 @@ def health():
     return {"status": "success", "data": {"service": config.SERVICE_NAME, "port": config.PORT}}
 
 
+@api_router.get("/health/live", include_in_schema=False)
+def health_live():
+    return {"status": "success", "data": {"service": config.SERVICE_NAME, "live": True}}
+
+
+@api_router.get("/health/ready", include_in_schema=False)
+def health_ready():
+    from app.db.connection import get_connection
+    with get_connection() as conn:
+        conn.execute("SELECT 1").fetchone()
+    return {"status": "success", "data": {"service": config.SERVICE_NAME, "ready": True, "db": "ok"}}
+
+
 def _body(model):
     """Mô tả request body cho Swagger UI (body được đọc thủ công trong controller để giữ đúng mã lỗi/envelope)."""
     return {"requestBody": {"required": True, "content": {"application/json": {"schema": model.model_json_schema(by_alias=True)}}}}

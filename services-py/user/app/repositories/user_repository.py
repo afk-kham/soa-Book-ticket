@@ -25,6 +25,9 @@ def _to_user(row: sqlite3.Row) -> User:
 
 
 class UserRepository:
+    def ping(self) -> None:
+        with get_connection() as conn:
+            conn.execute("SELECT 1").fetchone()
     def find_account_by_username(self, username: str) -> UserAccount | None:
         """Lấy cả password_hash - chỉ phục vụ đăng nhập."""
         sql = "SELECT id, username, password_hash, email, role FROM users WHERE username = ?"

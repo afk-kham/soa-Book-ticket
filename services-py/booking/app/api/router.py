@@ -29,6 +29,16 @@ def health(controller: BookingController = Depends(get_booking_controller)):
     return controller.health()
 
 
+@api_router.get("/health/live", include_in_schema=False)
+def health_live():
+    return {"status": "success", "data": {"service": "booking-service", "live": True}}
+
+
+@api_router.get("/health/ready", include_in_schema=False)
+def health_ready(controller: BookingController = Depends(get_booking_controller)):
+    return controller.health()
+
+
 @api_router.post(
     "/api/booking",
     status_code=201,

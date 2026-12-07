@@ -17,6 +17,16 @@ def health():
     return {"status": "success", "data": {"service": config.SERVICE_NAME, "port": config.PORT}}
 
 
+@api_router.get("/health/live", include_in_schema=False)
+def health_live():
+    return {"status": "success", "data": {"service": config.SERVICE_NAME, "live": True}}
+
+
+@api_router.get("/health/ready", include_in_schema=False)
+def health_ready(controller: UserController = Depends(get_user_controller)):
+    return controller.health_ready()
+
+
 @api_router.post("/api/register", status_code=201, tags=["users"], summary="Đăng ký (role luôn USER)")
 def register(body: RegisterRequest, controller: UserController = Depends(get_user_controller)):
     return controller.register(body)

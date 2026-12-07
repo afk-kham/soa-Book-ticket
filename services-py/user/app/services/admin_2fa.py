@@ -8,6 +8,7 @@ import urllib.error
 import urllib.request
 
 from app.core import config
+from app.core.request_id import request_id_var
 from app.entities import UserAccount
 from app.repositories import admin_2fa_repository
 
@@ -44,6 +45,9 @@ def _send_email_otp(account: UserAccount, otp: str, ttl: int) -> str:
     headers = {"Content-Type": "application/json"}
     if config.INTERNAL_KEY:
         headers["X-Internal-Key"] = config.INTERNAL_KEY
+    rid = request_id_var.get()
+    if rid and rid != "-":
+        headers["X-Request-ID"] = rid
     req = urllib.request.Request(url, data=body, headers=headers, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:

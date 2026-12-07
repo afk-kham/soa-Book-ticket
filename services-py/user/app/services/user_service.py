@@ -48,6 +48,9 @@ class UserService:
     def __init__(self, repository: UserRepository):
         self._repo = repository
 
+    def ping(self) -> None:
+        self._repo.ping()
+
     def register(self, username: str, password: str, email: str | None) -> User:
         """Đăng ký tài khoản mới. Role luôn là USER (không nhận role từ client)."""
         if self._repo.find_by_username(username) is not None:
