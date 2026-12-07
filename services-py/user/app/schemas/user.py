@@ -165,3 +165,32 @@ class Admin2faVerifyRequest(_CamelModel):
         if not isinstance(v, str) or v.strip() == "":
             raise ValueError("Thiếu challengeId hoặc mã OTP")
         return v.strip()
+
+
+class PasswordResetRequest(_CamelModel):
+    username: str = Field(default="", validate_default=True)
+
+    @field_validator("username", mode="before")
+    @classmethod
+    def _check_username(cls, v: Any) -> str:
+        if not isinstance(v, str) or v.strip() == "":
+            raise ValueError("Vui lòng nhập tên đăng nhập")
+        return v.strip()
+
+
+class PasswordResetConfirmRequest(_CamelModel):
+    challenge_id: str = Field(default="", alias="challengeId", validate_default=True)
+    otp: str = Field(default="", validate_default=True)
+    new_password: str = Field(default="", alias="newPassword", validate_default=True)
+
+    @field_validator("challenge_id", "otp", mode="before")
+    @classmethod
+    def _check_non_empty(cls, v: Any) -> str:
+        if not isinstance(v, str) or v.strip() == "":
+            raise ValueError("Thiếu mã phiên hoặc mã OTP")
+        return v.strip()
+
+    @field_validator("new_password", mode="before")
+    @classmethod
+    def _check_new_password(cls, v: Any) -> str:
+        return RegisterRequest._check_password(v)

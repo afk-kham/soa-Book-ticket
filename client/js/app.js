@@ -2720,6 +2720,8 @@
         "</div>" +
         "</div>" : "") +
 
+      (!reg ? '<div class="text-end mb-3"><a href="#/forgot" class="small text-warning text-decoration-none">Quên mật khẩu?</a></div>' : "") +
+
       '<button class="btn btn-primary w-100 py-2 mb-3 font-weight-bold" id="go" type="submit">' +
       (reg ? "Tạo tài khoản ngay" : "Đăng nhập") +
       "</button>" +
@@ -2802,6 +2804,84 @@
         err.innerHTML = '<div class="alert alert-danger py-2 px-3 small mb-3">⚠ ' + esc(e.message) + "</div>";
         btn.disabled = false;
         btn.textContent = label;
+      }
+    };
+  }
+
+  function forgotPassword() {
+    if (user) { location.hash = "#/"; return; }
+    var state = { challengeId: "", username: "", maskedEmail: "" };
+    show(
+      '<div class="auth-wrapper d-flex justify-content-center align-items-center py-5">' +
+      '<div class="panel p-4 p-md-5 shadow-lg border border-secondary" style="max-width: 480px; width: 100%; border-radius: 20px;">' +
+      '<h1 class="fs-4 fw-bold mb-2">Khôi phục mật khẩu</h1>' +
+      '<p class="text-secondary small mb-4">Nhập tên đăng nhập để nhận mã xác nhận 6 số gửi qua email đã đăng ký.</p>' +
+      '<div id="fpErr"></div>' +
+      '<form id="fpStep1" novalidate>' +
+      '<div class="mb-3"><label class="form-label small text-secondary" for="fpUser">Tên đăng nhập <span class="text-danger" aria-hidden="true">*</span></label>' +
+      '<input class="form-control bg-secondary-subtle border-secondary" id="fpUser" autocomplete="username" required placeholder="Nhập tên tài khoản"></div>' +
+      '<button type="submit" class="btn btn-primary w-100 py-2 fw-bold" id="fpSendBtn">Gửi mã xác nhận qua email</button>' +
+      '</form>' +
+      '<form id="fpStep2" class="d-none" novalidate>' +
+      '<div class="alert alert-info py-2 px-3 small mb-3" id="fpHint"></div>' +
+      '<div class="mb-3"><label class="form-label small text-secondary" for="fpOtp">Mã xác nhận (6 chữ số) <span class="text-danger" aria-hidden="true">*</span></label>' +
+      '<input class="form-control bg-secondary-subtle border-secondary text-center font-monospace fs-5" id="fpOtp" inputmode="numeric" maxlength="6" required placeholder="000000"></div>' +
+      '<div class="mb-3"><label class="form-label small text-secondary" for="fpPass">Mật khẩu mới <span class="text-danger" aria-hidden="true">*</span></label>' +
+      '<input class="form-control bg-secondary-subtle border-secondary" id="fpPass" type="password" autocomplete="new-password" minlength="6" required placeholder="Tối thiểu 6 ký tự"></div>' +
+      '<div class="mb-4"><label class="form-label small text-secondary" for="fpPass2">Xác nhận mật khẩu mới <span class="text-danger" aria-hidden="true">*</span></label>' +
+      '<input class="form-control bg-secondary-subtle border-secondary" id="fpPass2" type="password" autocomplete="new-password" minlength="6" required placeholder="Nhập lại mật khẩu mới"></div>' +
+      '<button type="submit" class="btn btn-primary w-100 py-2 fw-bold" id="fpConfirmBtn">Đặt lại mật khẩu</button>' +
+      '</form>' +
+      '<p class="text-secondary text-center small mt-3 mb-0"><a href="#/login" class="text-warning">Quay lại đăng nhập</a></p>' +
+      '</div></div>'
+    );
+    var uInp = $("#fpUser");
+    if (uInp) uInp.focus();
+    $("#fpStep1").onsubmit = async function (ev) {
+      ev.preventDefault();
+      var u = $("#fpUser").value.trim(), err = $("#fpErr"), btn = $("#fpSendBtn");
+      if (!u) { err.innerHTML = '<div class="alert alert-danger py-2 small">Vui lòng nhập tên đăng nhập.</div>'; return; }
+      err.innerHTML = "";
+      btn.disabled = true;
+      btn.textContent = "Đang gửi mã...";
+      try {
+        var r = await call("user", "POST", "/api/password-reset/request", { username: u });
+        state.challengeId = r.challengeId;
+        state.username = u;
+        state.maskedEmail = r.maskedEmail;
+        $("#fpStep1").classList.add("d-none");
+        $("#fpStep2").classList.remove("d-none");
+        $("#fpHint").innerHTML = "Mã xác nhận đã được gửi tới email <b>" + esc(r.maskedEmail) + "</b>.";
+        $("#fpOtp").focus();
+      } catch (e) {
+        err.innerHTML = '<div class="alert alert-danger py-2 small">⚠ ' + esc(e.message) + "</div>";
+        btn.disabled = false;
+        btn.textContent = "Gửi mã xác nhận qua email";
+      }
+    };
+    $("#fpStep2").onsubmit = async function (ev) {
+      ev.preventDefault();
+      var otp = ($("#fpOtp").value || "").replace(/\D/g, ""), pw = $("#fpPass").value, pw2 = $("#fpPass2").value;
+      var err = $("#fpErr"), btn = $("#fpConfirmBtn");
+      var prob = otp.length !== 6 ? "Vui lòng nhập đủ 6 chữ số mã xác nhận."
+        : pw.length < 6 ? "Mật khẩu mới cần ít nhất 6 ký tự."
+        : pw !== pw2 ? "Mật khẩu xác nhận không khớp." : "";
+      if (prob) { err.innerHTML = '<div class="alert alert-danger py-2 small">⚠ ' + prob + "</div>"; return; }
+      err.innerHTML = "";
+      btn.disabled = true;
+      btn.textContent = "Đang cập nhật...";
+      try {
+        await call("user", "POST", "/api/password-reset/confirm", {
+          challengeId: state.challengeId,
+          otp: otp,
+          newPassword: pw
+        });
+        toast("Đặt lại mật khẩu thành công! Vui lòng đăng nhập lại.");
+        location.hash = "#/login";
+      } catch (e) {
+        err.innerHTML = '<div class="alert alert-danger py-2 small">⚠ ' + esc(e.message) + "</div>";
+        btn.disabled = false;
+        btn.textContent = "Đặt lại mật khẩu";
       }
     };
   }
@@ -3132,6 +3212,7 @@
     if (p[1] === "account") return account();
     if (p[1] === "login") return login();
     if (p[1] === "register") return login("register");
+    if (p[1] === "forgot") return forgotPassword();
 
     show(stateBox(
       "🧭",

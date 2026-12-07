@@ -7,7 +7,15 @@ from fastapi import APIRouter, Depends, Query, Request
 from app.api.deps import get_user_controller
 from app.controllers import UserController
 from app.core import config
-from app.schemas import Admin2faVerifyRequest, CreateUserRequest, LoginRequest, RegisterRequest, UpdateUserRequest
+from app.schemas import (
+    Admin2faVerifyRequest,
+    CreateUserRequest,
+    LoginRequest,
+    PasswordResetConfirmRequest,
+    PasswordResetRequest,
+    RegisterRequest,
+    UpdateUserRequest,
+)
 
 api_router = APIRouter()
 
@@ -45,6 +53,16 @@ def admin_login(body: LoginRequest, controller: UserController = Depends(get_use
 @api_router.post("/api/admin/login/verify", status_code=200, tags=["users"], summary="Đăng nhập Admin bước 2 (xác nhận OTP 2FA)")
 def admin_login_verify(body: Admin2faVerifyRequest, controller: UserController = Depends(get_user_controller)):
     return controller.admin_login_verify(body)
+
+
+@api_router.post("/api/password-reset/request", status_code=200, include_in_schema=False)
+def password_reset_request(body: PasswordResetRequest, controller: UserController = Depends(get_user_controller)):
+    return controller.password_reset_request(body)
+
+
+@api_router.post("/api/password-reset/confirm", status_code=200, include_in_schema=False)
+def password_reset_confirm(body: PasswordResetConfirmRequest, controller: UserController = Depends(get_user_controller)):
+    return controller.password_reset_confirm(body)
 
 
 @api_router.get("/api/users", tags=["users"], summary="Danh sách; ?username=x -> mảng 0/1 phần tử")

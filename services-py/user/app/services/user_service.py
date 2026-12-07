@@ -141,6 +141,21 @@ class UserService:
         if not self._repo.delete(user_id):
             raise UserNotFoundError(user_id)
 
+    def find_account_for_reset(self, username: str) -> UserAccount:
+        account = self._repo.find_account_by_username(username)
+        if account is None:
+            raise InvalidCredentialsError()
+        return account
+
+    def reset_password_by_username(self, username: str, new_password: str) -> User:
+        account = self._repo.find_account_by_username(username)
+        if account is None:
+            raise InvalidCredentialsError()
+        updated = self._repo.update(account.id, {"password_hash": hash_password(new_password)})
+        if updated is None:
+            raise InvalidCredentialsError()
+        return updated
+
     @staticmethod
     def _issue_token(account: UserAccount) -> str:
         """JWT HS256 (sub, userId, role, iat, exp +2 giờ) khi JWT_SECRET >= 32 byte; production fail-closed."""

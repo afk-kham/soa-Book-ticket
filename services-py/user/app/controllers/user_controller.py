@@ -11,6 +11,8 @@ from app.schemas import (
     CreateUserRequest,
     LoginRequest,
     LoginResponse,
+    PasswordResetConfirmRequest,
+    PasswordResetRequest,
     RegisterRequest,
     UpdateUserRequest,
     UserResponse,
@@ -23,7 +25,13 @@ from app.services import (
     UserNotFoundError,
     UserService,
 )
-from app.services.admin_2fa import Admin2faError, start_challenge, verify_challenge
+from app.services.admin_2fa import (
+    Admin2faError,
+    start_challenge,
+    start_password_reset,
+    verify_challenge,
+    verify_password_reset,
+)
 
 _ID_RE = re.compile(r"[+-]?[0-9]+")  # chỉ chữ số ASCII
 _INT32_MAX = 2_147_483_647  # id cũ là INT (Java Integer.parseInt)
@@ -54,6 +62,26 @@ class UserController:
         data = LoginResponse(id=user.id, username=user.username, role=user.role, token=token)
         return success(200, data.model_dump(by_alias=True))
 
+    def password_reset_request(self, body: PasswordResetRequest) -> EnvelopeResponse:
+        try:
+            account = self._service.find_account_for_reset(body.username)
+            challenge = start_password_reset(account)
+        except InvalidCredentialsError:
+            return error(404, "Không tìm thấy tài khoản phù hợp", code="NOT_FOUND")
+        except Admin2faError as exc:
+            return error(exc.status_code, exc.message, code=exc.code)
+        return success(200, challenge)
+
+    def password_reset_confirm(self, body: PasswordResetConfirmRequest) -> EnvelopeResponse:
+        try:
+            username = verify_password_reset(body.challenge_id, body.otp)
+            self._service.reset_password_by_username(username, body.new_password)
+        except Admin2faError as exc:
+            return error(exc.status_code, exc.message, code=exc.code)
+        except InvalidCredentialsError:
+            return error(404, "Tài khoản không tồn tại", code="NOT_FOUND")
+        return success(200, {"message": "Đổi mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới."})
+
     def admin_login(self, body: LoginRequest) -> EnvelopeResponse:
         try:
             account = self._service.verify_credentials(body.username, body.password)
@@ -74,6 +102,26 @@ class UserController:
             return error(401, "Tài khoản không hợp lệ", code="UNAUTHORIZED")
         data = LoginResponse(id=user.id, username=user.username, role=user.role, token=token)
         return success(200, data.model_dump(by_alias=True))
+
+    def password_reset_request(self, body: PasswordResetRequest) -> EnvelopeResponse:
+        try:
+            account = self._service.find_account_for_reset(body.username)
+            challenge = start_password_reset(account)
+        except InvalidCredentialsError:
+            return error(404, "Không tìm thấy tài khoản phù hợp", code="NOT_FOUND")
+        except Admin2faError as exc:
+            return error(exc.status_code, exc.message, code=exc.code)
+        return success(200, challenge)
+
+    def password_reset_confirm(self, body: PasswordResetConfirmRequest) -> EnvelopeResponse:
+        try:
+            username = verify_password_reset(body.challenge_id, body.otp)
+            self._service.reset_password_by_username(username, body.new_password)
+        except Admin2faError as exc:
+            return error(exc.status_code, exc.message, code=exc.code)
+        except InvalidCredentialsError:
+            return error(404, "Tài khoản không tồn tại", code="NOT_FOUND")
+        return success(200, {"message": "Đổi mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới."})
 
     def list_users(self, username: str | None, request: Request | None = None) -> EnvelopeResponse:
         q_name = username.strip() if username is not None else None
