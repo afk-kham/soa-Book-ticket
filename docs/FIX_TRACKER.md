@@ -119,12 +119,12 @@
 | X2 | `-webkit-backdrop-filter`, fallback `100vh`, `@media (prefers-reduced-motion)` cho Admin | DONE | Added `-webkit-backdrop-filter`, `100vh` fallbacks, and `@media (prefers-reduced-motion: reduce)` in `admin.css` & `client.css` | `f49eb28` |
 | X3 | LCP: bỏ `loading="lazy"` + `fetchpriority="high"` slide Hero đầu; lazy backdrop slide sau; lazy YouTube API | DONE | Eager `fetchpriority="high"` on first Hero slide poster, deferred `data-bg` backdrops on slides > 0, lazy `loadYouTubeIframeApi()` on trailer click (`X3_OK`) | `93562b3` |
 | X4 | `defer` + `?v=` cho script Client; lazy-load `regulations.js`, `qr.js`, `barcode.js` | DONE | Added `defer` + `?v=20261207` on `client/index.html`; dynamic `loadScript()` for `qr.js`, `barcode.js`, `regulations.js` (`X4_OK`) | `7f384c4` |
-| X5 | Design tokens dùng chung giữa Client/Admin & giảm `!important` trong `admin.css` | DONE | Created shared `tokens.css` (imported in `client.css` & `admin.css`), reduced `!important` in `admin.css` from 55 -> 22 (`W1_CONTRAST_ALL_PASS`) | `X5_COMMIT` |
+| X5 | Design tokens dùng chung giữa Client/Admin & giảm `!important` trong `admin.css` | DONE | Created shared `tokens.css` (imported in `client.css` & `admin.css`), reduced `!important` in `admin.css` from 55 -> 22 (`W1_CONTRAST_ALL_PASS`) | `88265bd` |
 
 ### Nội dung, Múi giờ, Tài liệu
 | ID | Mô tả | Trạng thái | Bằng chứng kiểm chứng | Commit |
 |---|---|---|---|---|
-| M1 | Chuẩn hóa Microcopy (xóa CGV, MoMo, 72 byte UTF-8, Paid:/Pending:, băm, Movie Service, xử lý icon social) | TODO | — | — |
+| M1 | Chuẩn hóa Microcopy (xóa CGV, MoMo, 72 byte UTF-8, Paid:/Pending:, băm, Movie Service, xử lý icon social) | DONE | Cleaned all UI strings & static social icons; static scan verified `M1_MICROCOPY_ZERO_HITS` | `M1_COMMIT` |
 | M2 | Chuẩn hóa múi giờ `Asia/Ho_Chi_Minh` (ISO offset backend + `Intl.DateTimeFormat` frontend + test với `TZ=America/New_York`) | TODO | — | — |
 | M3 | Đồng bộ tài liệu (`DATABASE_CONTRACT.md`, `README.md`, `services-py/README.md`, `API_CONTRACT.md`, `admin/js/config.js`, tạo `ARCHITECTURE.md`) | TODO | — | — |
 | M4 | Viết 3 runbook 1 trang (`ORPHAN_PAYMENT`, backup/restore SQLite, xoay vòng secrets) + script backup SQLite | TODO | — | — |

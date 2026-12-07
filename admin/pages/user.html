@@ -71,7 +71,7 @@ document.getElementById("btn-reg").onclick = function () {
     fields: [
       { name: "username", label: "Tên đăng nhập", required: true, placeholder: "VD: huynhat" },
       { name: "email", label: "Email", type: "email", placeholder: "email@domain.com" },
-      { name: "password", label: "Mật khẩu", type: "password", required: true, minlength: 6, hint: "Tối thiểu 6 ký tự; được băm an toàn." },
+      { name: "password", label: "Mật khẩu", type: "password", required: true, minlength: 6, hint: "Tối thiểu 6 ký tự; được mã hóa bảo mật." },
       { name: "role", label: "Vai trò", type: "select", value: "USER", options: ROLE_OPTIONS }
     ],
     onSubmit: async function (d) {

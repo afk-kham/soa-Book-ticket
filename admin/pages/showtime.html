@@ -84,7 +84,7 @@ var page = Admin.crudPage({
         type: "select",
         options: Object.keys(movies).map(function (id) { return { value: id, label: movies[id] + " (#" + id + ")" }; })
       },
-      { name: "cinema", label: "Rạp", required: true, placeholder: "VD: CGV Vincom Đồng Khởi" },
+      { name: "cinema", label: "Rạp", required: true, placeholder: "VD: SOA Cinema Đồng Khởi" },
       { name: "room", label: "Phòng", required: true, placeholder: "VD: P1" },
       { name: "time", label: "Giờ chiếu", type: "datetime-local", required: true },
       { name: "price", label: "Giá vé (VNĐ)", type: "number", required: true, min: 0, placeholder: "90000" }
@@ -96,7 +96,7 @@ var page = Admin.crudPage({
     if (!Object.keys(movies).length) {
       var warn = document.createElement("div");
       warn.className = "alert alert-warning py-2 small mt-2 mb-0";
-      warn.textContent = "Chưa tải được danh sách phim. Vui lòng kiểm tra Movie Service rồi bấm Làm mới.";
+      warn.textContent = "Chưa tải được danh sách phim. Vui lòng kiểm tra kết nối danh mục phim rồi bấm Làm mới.";
       sel.parentNode.appendChild(warn);
       return;
     }
@@ -129,7 +129,7 @@ var page = Admin.crudPage({
   },
   toPayload: function (d, row, rows) {
     if (!d.movieId || !Number(d.movieId)) {
-      throw new Error("Vui lòng chọn phim (hoặc kiểm tra Movie Service rồi bấm Làm mới).");
+      throw new Error("Vui lòng chọn phim (hoặc kiểm tra kết nối danh mục phim rồi bấm Làm mới).");
     }
     var dt = new Date(d.time);
     if (isNaN(dt.getTime())) {

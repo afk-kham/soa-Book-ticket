@@ -3186,7 +3186,7 @@
         }
         var utf8Len = typeof TextEncoder !== "undefined" ? new TextEncoder().encode(newPw).length : newPw.length;
         if (utf8Len > 72) {
-          errEl.innerHTML = '<div class="alert alert-danger py-2 px-3 small mb-3">⚠ Mật khẩu mới vượt quá giới hạn 72 byte UTF-8.</div>';
+          errEl.innerHTML = '<div class="alert alert-danger py-2 px-3 small mb-3">⚠ Mật khẩu mới quá dài (tối đa 72 ký tự không dấu).</div>';
           return;
         }
         if (newPw !== cfgPw) {
