@@ -34,7 +34,7 @@ window.SOA = (function () {
       payment:      s("payment", "Payment", 5005, "TV5", "/api/payment", "Node.js", "payment_db · MongoDB", "Thanh toán"),
       notification: s("notification", "Notification", 5006, "TV6", "/api/notify/logs", "Go", "notification_db · MySQL", "Thông báo")
     },
-    paymentMethods: [{value: "CASH", label: "Tiền mặt tại quầy"}, {value: "BANK_TRANSFER", label: "Chuyển khoản ngân hàng"}, {value: "MOMO", label: "Ví MoMo"}, {value: "VNPAY", label: "VNPAY-QR"}],
+    paymentMethods: [{value: "BANK_TRANSFER", label: "QR chuyển khoản"}, {value: "VNPAY", label: "VNPAY Sandbox"}, {value: "CASH", label: "Tiền mặt tại quầy"}],
     // Trang đặt vé của khách (dùng để mở trang và lấy ảnh poster trong img/posters)
     clientBase: "http://" + host + ":8080"
   };

@@ -30,7 +30,7 @@
   }
   var STATUS = { PAID: "Đã thanh toán", PENDING: "Chờ thanh toán", CANCELLED: "Đã hủy" };
   var DOW = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
-  var MAP = window.SEAT_MAP || { rows: "ABCDEF", cols: 10, aisleAfter: [5], maxSeats: 8 };
+  var MAP = window.SEAT_MAP || { rows: "ABCDEF", cols: 10, aisleAfter: [5], maxSeats: 10 };
   var METHODS = window.PAYMENT_METHODS || [];
   var BANK = window.BANK_ACCOUNT || {};
   var TOTAL_SEATS = MAP.rows.length * MAP.cols;
@@ -212,9 +212,8 @@
     return "SOA" + ("00000" + b.id).slice(-6);
   }
   var LEGACY_METHODS = {
-    BANK_TRANSFER: { value: "BANK_TRANSFER", label: "Thanh toán qua QR", logo: "QR" },
-    MOMO: { value: "MOMO", label: "Ví MoMo", logo: "MoMo" },
-    VNPAY: { value: "VNPAY", label: "VNPAY-QR", logo: "VNPAY" },
+    BANK_TRANSFER: { value: "BANK_TRANSFER", label: "QR chuyển khoản (OTP)", logo: "QR" },
+    VNPAY: { value: "VNPAY", label: "VNPAY Sandbox", logo: "VNPAY" },
     CASH: { value: "CASH", label: "Tiền mặt", logo: "CASH" }
   };
   function methodOf(v) {
@@ -2507,7 +2506,7 @@
       '<ul class="list-unstyled text-secondary mb-4">' +
       '<li class="mb-2"><i class="bi bi-film text-warning me-2"></i>Cập nhật liên tục lịch chiếu 7 ngày tới</li>' +
       '<li class="mb-2"><i class="bi bi-grid-3x3-gap text-warning me-2"></i>Chọn ghế trực quan trên sơ đồ thời gian thực</li>' +
-      '<li class="mb-2"><i class="bi bi-qr-code-scan text-warning me-2"></i>Thanh toán nhanh chóng qua VietQR, MoMo, VNPAY</li>' +
+      '<li class="mb-2"><i class="bi bi-qr-code-scan text-warning me-2"></i>Thanh toán nhanh chóng qua QR chuyển khoản (OTP) và VNPAY Sandbox</li>' +
       '<li class="mb-2"><i class="bi bi-upc-scan text-warning me-2"></i>Vé điện tử mã vạch 1D tiện lợi, kiểm soát dễ dàng</li>' +
       "</ul>" +
       "</div>" +

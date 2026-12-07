@@ -53,7 +53,7 @@
       title: "4. Thanh toán & xác thực OTP",
       html:
         "<ul>" +
-        "<li>Hệ thống hỗ trợ các phương thức thanh toán trực tuyến gồm: <b>Chuyển khoản ngân hàng (VietQR)</b>, <b>Ví MoMo</b> và <b>VNPAY-QR</b> (và giao dịch tiền mặt nếu có cấu hình tại quầy).</li>" +
+        "<li>Hệ thống hỗ trợ các phương thức thanh toán trực tuyến gồm: <b>QR chuyển khoản kèm xác thực OTP email</b> và <b>Cổng thanh toán VNPAY Sandbox</b>.</li>" +
         "<li>Khi tính năng xác thực OTP được bật, giao dịch thanh toán (trừ cổng VNPAY tự xác thực) yêu cầu nhập mã <b>OTP 6 chữ số</b> gửi về email đã đăng ký của chủ tài khoản.</li>" +
         "<li>Khán giả cần kiểm tra kỹ thông tin phim, rạp, phòng chiếu, suất chiếu và ghế trước khi xác nhận thanh toán.</li>" +
         "</ul>"
