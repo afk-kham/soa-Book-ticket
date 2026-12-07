@@ -269,8 +269,11 @@ def test_login_corrupt_hash_is_401(client):
 ])
 def test_seed_accounts_login_with_existing_bcrypt_hashes(seeded_client, username, password, role, uid):
     r = seeded_client.post("/api/login", json={"username": username, "password": password})
-    assert r.status_code == 200
-    assert r.json()["data"] == {"id": uid, "username": username, "role": role, "token": f"demo-token-{username}"}
+    if role == "ADMIN":
+        err(r, 403, "FORBIDDEN")
+    else:
+        assert r.status_code == 200
+        assert r.json()["data"] == {"id": uid, "username": username, "role": role, "token": f"demo-token-{username}"}
     err(seeded_client.post("/api/login", json={"username": username, "password": "Wrong@123"}), 401, "UNAUTHORIZED")
 
 

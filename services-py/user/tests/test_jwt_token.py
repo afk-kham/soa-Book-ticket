@@ -36,8 +36,23 @@ def test_real_jwt_with_required_claims(seeded_client, monkeypatch):
 
 
 def test_admin_token_carries_admin_role(seeded_client, monkeypatch):
+    from app.services import admin_2fa
+
     monkeypatch.setattr(config, "JWT_SECRET", SECRET)
-    token = login(seeded_client, "admin", "Admin@123")["token"]
+    monkeypatch.setattr(config, "OTP_DEBUG", True)
+    monkeypatch.setattr(admin_2fa, "_send_email_otp", lambda account, otp, ttl: "SIMULATED")
+
+    # S1: ADMIN không được nhận token qua /api/login
+    r_block = seeded_client.post("/api/login", json={"username": "admin", "password": "Admin@123"})
+    assert r_block.status_code == 403 and r_block.json()["code"] == "FORBIDDEN"
+
+    # ADMIN lấy token qua luồng /api/admin/login + verify
+    r1 = seeded_client.post("/api/admin/login", json={"username": "admin", "password": "Admin@123"})
+    assert r1.status_code == 200
+    d1 = r1.json()["data"]
+    r2 = seeded_client.post("/api/admin/login/verify", json={"challengeId": d1["challengeId"], "otp": d1["devOtp"]})
+    assert r2.status_code == 200
+    token = r2.json()["data"]["token"]
     assert jwt.decode(token, SECRET, algorithms=["HS256"])["role"] == "ADMIN"
 
 

@@ -12,6 +12,7 @@ from app.schemas import (
     UserResponse,
 )
 from app.services import (
+    AdminLoginForbiddenError,
     InvalidCredentialsError,
     LastAdminError,
     UsernameTakenError,
@@ -40,6 +41,8 @@ class UserController:
             user, token = self._service.login(body.username, body.password)
         except InvalidCredentialsError:
             return error(401, "Sai tên đăng nhập hoặc mật khẩu", code="UNAUTHORIZED")
+        except AdminLoginForbiddenError:
+            return error(403, "Tài khoản quản trị vui lòng đăng nhập bằng xác thực OTP tại trang Quản trị", code="FORBIDDEN")
         data = LoginResponse(id=user.id, username=user.username, role=user.role, token=token)
         return success(200, data.model_dump(by_alias=True))
 

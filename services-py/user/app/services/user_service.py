@@ -11,7 +11,7 @@ from app.core import config
 
 from app.entities import User, UserAccount
 from app.repositories import DuplicateUsernameError, UserRepository
-from app.services.errors import InvalidCredentialsError, LastAdminError, UsernameTakenError, UserNotFoundError
+from app.services.errors import AdminLoginForbiddenError, InvalidCredentialsError, LastAdminError, UsernameTakenError, UserNotFoundError
 
 BCRYPT_ROUNDS = 10  # cost 10, tiền tố $2a$ - khớp hash trong seed cũ
 DEMO_TOKEN_PREFIX = "demo-token-"  # khi chưa cấu hình JWT_SECRET
@@ -66,6 +66,8 @@ class UserService:
             raise InvalidCredentialsError()
         if not verify_password(password, account.password_hash):
             raise InvalidCredentialsError()
+        if account.role == "ADMIN":
+            raise AdminLoginForbiddenError()
         return account.to_user(), self._issue_token(account)
 
     def verify_credentials(self, username: str, password: str) -> UserAccount:

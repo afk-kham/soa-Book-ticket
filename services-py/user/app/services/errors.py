@@ -20,3 +20,7 @@ class UserNotFoundError(UserServiceError):
 
 class LastAdminError(UserServiceError):
     """Xóa hoặc hạ quyền quản trị viên cuối cùng (-> 409 CONFLICT)."""
+
+
+class AdminLoginForbiddenError(UserServiceError):
+    """Tài khoản ADMIN không được phép đăng nhập qua POST /api/login (-> 403 FORBIDDEN)."""

@@ -3,6 +3,15 @@ from app.core import config
 from app.services import admin_2fa
 
 
+def test_admin_blocked_on_standard_login(client):
+    client.post("/api/users", json={"username": "admin", "password": "Admin@123", "email": "admin@cinema.local", "role": "ADMIN"})
+    client.post("/api/users", json={"username": "user1", "password": "User@123", "email": "user1@cinema.local", "role": "USER"})
+    r_admin = client.post("/api/login", json={"username": "admin", "password": "Admin@123"})
+    assert r_admin.status_code == 403 and r_admin.json()["code"] == "FORBIDDEN"
+    r_user = client.post("/api/login", json={"username": "user1", "password": "User@123"})
+    assert r_user.status_code == 200
+
+
 def test_admin_2fa_rejects_non_admin(client):
     client.post("/api/users", json={"username": "user1", "password": "User@123", "email": "user1@cinema.local", "role": "USER"})
     r = client.post("/api/admin/login", json={"username": "user1", "password": "User@123"})
