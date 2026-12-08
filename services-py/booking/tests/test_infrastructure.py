@@ -105,6 +105,26 @@ def test_app_startup_does_not_create_schema_or_data(isolated_db):
     assert not isolated_db.exists()
 
 
+def test_dockerfile_is_plain_utf8_without_bom():
+    raw = (Path(__file__).resolve().parents[1] / "Dockerfile").read_bytes()
+    assert not raw.startswith(b"\xef\xbb\xbf")
+    text = raw.decode("utf-8")
+    assert "cố định" in text and "á»" not in text and "Ã" not in text  # chú thích không bị lỗi mã hóa
+
+
+def test_upstream_keepalive_expires_before_uvicorn_closes_idle_connections():
+    import inspect
+
+    import uvicorn
+
+    from app.services import upstream as upstream_module
+
+    server_timeout = inspect.signature(uvicorn.Config.__init__).parameters["timeout_keep_alive"].default
+    assert upstream_module.KEEPALIVE_EXPIRY_SECONDS < server_timeout
+    pool = upstream_module._default_transport()._pool
+    assert pool._keepalive_expiry == upstream_module.KEEPALIVE_EXPIRY_SECONDS
+
+
 # ------------------------------------------------------------------ múi giờ
 def test_clock_follows_app_timezone_not_machine_time(monkeypatch):
     """Lệch hẳn -3 giờ so với UTC để không thể trùng giờ máy (máy phát triển thường là UTC+7, container UTC)."""

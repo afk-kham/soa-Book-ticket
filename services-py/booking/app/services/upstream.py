@@ -68,11 +68,21 @@ class _CircuitBreaker:
             self._open_until = now + self.cooldown_sec
 
 
+# Giữ kết nối rảnh NGẮN HƠN phía server: Uvicorn (các service còn lại) đóng kết nối rảnh sau 5 giây
+# (timeout_keep_alive mặc định). Giữ lâu hơn thì có lúc Booking gửi đúng lúc server vừa đóng kết nối
+# -> POST /api/payment báo lỗi kết nối giả (POST không tự thử lại để tránh trừ tiền hai lần).
+KEEPALIVE_EXPIRY_SECONDS = 4.0
+
+
 def _default_transport() -> httpx.AsyncHTTPTransport:
-    # P3: bật keep-alive pooling hợp lý để tái sử dụng kết nối TCP nội bộ giữa các microservice
+    # IPv4: "localhost" trên Windows ra ::1 trước trong khi các service chỉ nghe 0.0.0.0, mỗi lời gọi sẽ
+    # trễ vô ích (thay ConnectIPv4FirstAsync).
+    # P3: tái sử dụng kết nối TCP nội bộ, nhưng hết hạn trước khi server đóng (KEEPALIVE_EXPIRY_SECONDS).
     return httpx.AsyncHTTPTransport(
         local_address="0.0.0.0",
-        limits=httpx.Limits(max_connections=50, max_keepalive_connections=20, keepalive_expiry=15.0),
+        limits=httpx.Limits(
+            max_connections=50, max_keepalive_connections=20, keepalive_expiry=KEEPALIVE_EXPIRY_SECONDS
+        ),
     )
 
 

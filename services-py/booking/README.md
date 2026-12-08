@@ -1,6 +1,6 @@
 # TV4 — Booking Service (Python / FastAPI / SQLite) — cổng 5004
 
-> **Trạng thái: ĐÃ CÀI ĐẶT ĐỦ NGHIỆP VỤ** theo [API_CONTRACT.md](../API_CONTRACT.md) §5: 9 endpoint + `/health`, chống đặt trùng ghế, giữ ghế có hạn, điều phối 5 service, xử lý khi đối tác lỗi. JWT đã có nhưng **tắt mặc định** (xem §10, chờ D-18).
+> **Trạng thái: ĐÃ CÀI ĐẶT ĐỦ NGHIỆP VỤ** theo [API_CONTRACT.md](../API_CONTRACT.md) §5: 11 endpoint nghiệp vụ + `/health` (endpoint vận hành ở §15), chống đặt trùng ghế, giữ ghế có hạn, điều phối 5 service, xử lý khi đối tác lỗi. JWT **tắt khi chạy local**, **bật trong Docker Compose** (`JWT_REQUIRED=true`, xem §10).
 > Nhánh làm việc: `feature/tv4-booking` (không làm trực tiếp trên `main`/`develop`). Đọc trước: [README chung](../README.md), [API_CONTRACT.md](../API_CONTRACT.md) §5, [ARCHITECTURE](../docs/ARCHITECTURE.md), [OPEN_QUESTIONS](../docs/OPEN_QUESTIONS.md).
 
 ## 1. Mục tiêu và phạm vi trách nhiệm
@@ -20,9 +20,9 @@ Bảng đầy đủ (request/response/mã HTTP/lỗi) ở [API_CONTRACT.md](../A
 - `POST /{id}/pay`: kiểm tra chủ đơn (403 `FORBIDDEN`, không phân biệt hoa/thường); khóa `pay_lock_until` chống `PUT`/`cancel`/`DELETE`/hết hạn song song (409 `PAYMENT_IN_PROGRESS`), đối soát 3 trạng thái trước khi gọi Payment (`COVERED` → chốt `PAID` ngay cả khi bật OTP); kiểm tra giờ chiếu chưa bắt đầu (400 `SHOWTIME_CLOSED`); so khớp số tiền (lệch → 409 `PAYMENT_AMOUNT_MISMATCH`); thất bại/Payment sập → đơn **vẫn PENDING**; đã trả → 409 `ALREADY_PAID`; đã hủy/hết hạn → 409 `BOOKING_CANCELLED`.
 - `POST /{id}/cancel`: đối soát Payment trước khi hủy (`COVERED` → 409 `PAID_NOT_CANCELLABLE`, Payment sập → 503 `PAYMENT_SERVICE_UNAVAILABLE`).
 - `DELETE /{id}`: đơn `PAID` chỉ cho phép `ADMIN` khi `JWT_REQUIRED=true` (khách hoặc khi tắt JWT → 409 `PAID_NOT_DELETABLE`).
-- Giới hạn đã biết: chưa tự hoàn tiền với `PAYMENT_AMOUNT_MISMATCH`/`ORPHAN_PAYMENT` (cần xử lý thủ công hoặc chạy `tools/find_payment_mismatch.py`), và bảng `FRIENDLY` ở `client/js/app.js` chưa có 4 mã lỗi mới (`PAYMENT_IN_PROGRESS`, `PAYMENT_AMOUNT_MISMATCH`, `PAID_NOT_DELETABLE`, `SHOWTIME_CLOSED`).
-- Timeout: upstream 5s (`UPSTREAM_TIMEOUT_SECONDS`), Notification 3s, hỏi lại Payment 2s. Payment sập → hỏi lại `GET /api/payment?bookingId=` rồi mới hủy. Notification lỗi **không** làm hỏng đơn `PAID` (`notification: FAILED`).
-- `PUT /{id}`: chỉ đổi ghế của đơn `PENDING` (giá = đơn giá cũ × số ghế mới, hạn giữ không đổi). `DELETE /{id}?username=`: xóa hẳn đơn ở mọi trạng thái. Đặt/trả/hủy vẫn đi qua `POST`.
+- Giới hạn đã biết: chưa tự hoàn tiền với `PAYMENT_AMOUNT_MISMATCH`/`ORPHAN_PAYMENT`, cần xử lý thủ công: xem danh sách ở trang Admin (`GET /api/booking/orphans`, §15) hoặc chạy `tools/find_payment_mismatch.py`.
+- Timeout: upstream 5s (`UPSTREAM_TIMEOUT_SECONDS`), Notification 3s (Docker Compose đặt 15s), hỏi lại Payment 2s. Payment sập → hỏi lại `GET /api/payment?bookingId=` rồi mới hủy. Notification lỗi **không** làm hỏng đơn `PAID` (`notification: FAILED`).
+- `PUT /{id}`: chỉ đổi ghế của đơn `PENDING` (giá = đơn giá cũ × số ghế mới, hạn giữ không đổi). `DELETE /{id}?username=`: xóa hẳn đơn (đơn `PAID` theo quy tắc ở trên). Đặt/trả/hủy vẫn đi qua `POST`.
 - `GET /health` phải **ping DB**.
 
 Ngoài bảng này **không thêm endpoint nào** nếu chưa có PR sửa `API_CONTRACT.md` được duyệt.
@@ -48,28 +48,36 @@ booking/
 │   │   └── booking_controller.py  ← đọc body (giới hạn 64 KiB), kiểm tra query, dịch mã lỗi ra mã HTTP
 │   ├── services/
 │   │   ├── booking_service.py     ← **nghiệp vụ điều phối**: đặt, thanh toán, hủy, hết hạn, đối soát Payment
-│   │   └── upstream.py            ← gọi HTTP sang 5 service (timeout, 503 khi không với tới được)
+│   │   └── upstream.py            ← gọi HTTP sang 5 service: timeout, thử lại GET, circuit breaker, bulkhead, keep-alive 4s (§15)
 │   ├── repositories/
 │   │   └── booking_repository.py  ← **toàn bộ SQL**, giao dịch `BEGIN IMMEDIATE`
 │   ├── entities/booking.py    ← dữ liệu nội bộ (snake_case), hằng trạng thái, `expires_at`
 │   ├── schemas/booking.py     ← Pydantic request/response (camelCase), thứ tự và thông báo lỗi như mã cũ
 │   ├── db/
 │   │   ├── connection.py      ← get_connection(): WAL + busy_timeout, tự commit/rollback
-│   │   ├── schema.sql         ← bảng `bookings`, 2 index, 2 CHECK (idempotent, không DROP)
+│   │   ├── schema.sql         ← bảng `bookings` (2 index, 2 CHECK) + `orphan_payments` (idempotent, không DROP)
 │   │   ├── seed.sql           ← 3 đơn mẫu giữ nguyên id/giá trị (`INSERT OR IGNORE`)
 │   │   └── init_db.py         ← `python -m app.db.init_db [--seed]`
 │   └── core/
 │       ├── config.py          ← biến môi trường, tự nạp `.env` khi chạy local
 │       ├── clock.py           ← đồng hồ theo `APP_TIMEZONE`
 │       ├── errors.py          ← `BookingError(code, message)`
-│       ├── http.py            ← envelope, CORS, `OPTIONS → 204`, 404/405/500 (D-07)
-│       └── jwt_auth.py        ← verify JWT HS256 (chỉ dùng khi bật `JWT_REQUIRED`)
+│       ├── http.py            ← envelope, CORS (`CORS_ORIGINS`), `OPTIONS → 204`, 404/405/500 (D-07)
+│       ├── jwt_auth.py        ← verify JWT HS256 (khi bật `JWT_REQUIRED`); payToken 15 phút cho đơn quét QR
+│       ├── metrics.py         ← bộ đếm Prometheus cho `/metrics`
+│       └── request_id.py      ← `X-Request-ID` + log truy cập JSON một dòng
+├── tools/
+│   └── find_payment_mismatch.py ← công cụ chỉ đọc, quét lệch tiền Booking ↔ Payment qua HTTP
 └── tests/
     ├── conftest.py            ← DB tạm, giả lập 5 đối tác bằng `httpx.MockTransport`
     ├── test_scaffold.py       ← test khung
     ├── test_booking_api.py    ← hợp đồng API: envelope, validation, mã HTTP, mã lỗi
     ├── test_booking_flow.py   ← điều phối: đặt trùng ghế, Payment/Notification lỗi, hết hạn, đồng thời
-    └── test_infrastructure.py ← schema/seed, múi giờ, cấu hình, vòng quét, JWT
+    ├── test_infrastructure.py ← schema/seed, múi giờ, cấu hình, vòng quét, JWT, Dockerfile, keep-alive
+    ├── test_otp.py            ← OTP thanh toán
+    ├── test_money_safety.py, test_money_safety_repro.py ← đối soát 3 trạng thái, lệch tiền, orphan
+    ├── test_perf_and_resilience.py ← gọi song song, retry, circuit breaker, Idempotency-Key, orphan
+    └── test_request_id.py     ← X-Request-ID và log JSON
 ```
 
 Ánh xạ từ mã nguồn cũ:
@@ -118,12 +126,12 @@ Lớp nào cũng **chỉ gọi xuống** lớp dưới nó. Không import code c
 
 ## 7. Quy tắc SQLite, schema và migration
 
-- Một file `booking.db`, **chỉ service này** mở. Local: `./data/booking.db`; Docker: `/data/booking.db` (volume `booking_data`). `*.db` bị `.gitignore` — **không commit**.
+- Một file `booking.db`, **chỉ service này** mở. Local: `./data/booking.db`; Docker: `/data/booking.db` (thư mục `services-py/booking/data` của máy được mount vào `/data`). `*.db` bị `.gitignore` — **không commit**.
 - Schema cũ (MySQL) để **đối chiếu**: `bookings(id INT AUTO_INCREMENT PK, movie_id INT NN, showtime_id INT NN, username VARCHAR(50) NN, seats VARCHAR(100) NN, total_price INT NN, status VARCHAR(10) NN DEFAULT 'PENDING', created_at DATETIME DEFAULT CURRENT_TIMESTAMP)` + index `(showtime_id,status)`, `(username)` + CHECK `status IN (...)`, `total_price >= 0`.
 - Seed cũ: `database/booking/seed.sql` (3 đơn: PAID / CANCELLED / PENDING); `booking_db.sqlserver.sql` **không dùng**. **Không chạy** các file `schema.sql`/`seed.sql`/`seed.js` cũ (có `DROP`/`DELETE`/`drop()`).
 - Khi viết schema SQLite: `CREATE TABLE IF NOT EXISTS`, idempotent, **không `DROP`**, không tự nạp dữ liệu lúc import/khởi động; giữ nguyên id và giá trị seed cũ (thêm dữ liệu mới = id lớn hơn).
-- Việc tạo schema và nạp dữ liệu là bước **tường minh**: `python -m app.db.init_db [--seed]`. App không tự tạo bảng lúc import hay khởi động; chưa chạy lệnh này thì mọi endpoint nghiệp vụ trả 500. Riêng Docker: `CMD` của `Dockerfile` chạy `init_db` (không `--seed`) trước Uvicorn, nên seed vẫn phải chạy tay (§11). Chuyển dữ liệu thật từ nguồn cũ là **migration riêng**: sao lưu trước, đối chiếu sau (xem `docs/MIGRATION_TRACKER.md` §3).
-- **Nạp seed Booking cùng lúc với seed Payment.** Payment seed sẵn giao dịch `PAID` của đơn 1 và `FAILED` của đơn 2. Nếu Booking không seed, đơn mới đầu tiên sẽ có id 1, Payment trả `ALREADY_PAID`, Booking đối soát ra giao dịch cũ và coi là đã trả. Có seed thì đơn mới bắt đầu từ id 4.
+- Việc tạo schema và nạp dữ liệu là bước **tường minh**: `python -m app.db.init_db [--seed]`. App không tạo file DB lúc import hay khởi động (DB đã có thì chỉ bổ sung cột còn thiếu); chưa chạy lệnh này thì mọi endpoint nghiệp vụ trả 500. Riêng Docker: `CMD` của `Dockerfile` chạy `init_db --seed` trước Uvicorn (`CREATE IF NOT EXISTS` + `INSERT OR IGNORE`, không ghi đè dữ liệu đang có), nên container luôn có 3 đơn mẫu, **không cần seed tay**. Hệ quả: đơn mẫu 2, 3 lỡ bị xóa sẽ xuất hiện lại sau khi container khởi động lại (đơn 1 đã `PAID` không xóa được); vô hại vì chúng ở trạng thái đã hủy/hết hạn. Chuyển dữ liệu thật từ nguồn cũ là **migration riêng**: sao lưu trước, đối chiếu sau (xem `docs/MIGRATION_TRACKER.md` §3).
+- **Nạp seed Booking cùng lúc với seed Payment.** Payment seed sẵn giao dịch `PAID` của đơn 1 và `FAILED` của đơn 2. Nếu Booking không seed, đơn mới đầu tiên sẽ có id 1, Payment trả `ALREADY_PAID`, Booking đối soát ra giao dịch cũ và coi là đã trả. Có seed thì đơn mới bắt đầu từ id 4. Đây là lý do Dockerfile luôn chạy `--seed`: **không bỏ cờ này**.
 - Chống đặt trùng ghế (D-10): "quét hết hạn + đọc ghế + lưu đơn" nằm trong một giao dịch `BEGIN IMMEDIATE`, giành quyền ghi ngay từ đầu nên không cần đổi schema và vẫn đúng nếu có nhiều tiến trình cùng ghi một file DB.
 - Test dùng DB tạm (`tmp_path`), **không** dùng file dữ liệu thật; không test hành vi xóa trên dữ liệu thật.
 
@@ -151,12 +159,16 @@ Lớp nào cũng **chỉ gọi xuống** lớp dưới nó. Không import code c
 | `NOTIFICATION_SERVICE_URL` | `http://localhost:5006` | `http://notification:5006` | URL Notification Service |
 | `UPSTREAM_TIMEOUT_SECONDS` | `5` | `5` | Timeout gọi service khác (mặc định `5`) |
 | `RECONCILE_TIMEOUT_SECONDS` | `2` | `2` | Timeout hỏi lại Payment khi đối soát giao dịch (mặc định `2`) |
-| `NOTIFICATION_TIMEOUT_SECONDS` | `3` | `3` | Timeout gọi Notification Service (mặc định `3`) |
+| `NOTIFICATION_TIMEOUT_SECONDS` | `3` | `15` | Timeout gọi Notification Service (mặc định `3`; Compose đặt `15` vì gửi email thật có thể chậm) |
 | `HOLD_MINUTES` | `10` | `10` | Số phút giữ ghế đơn `PENDING` (mặc định 10) |
 | `APP_TIMEZONE` | `Asia/Ho_Chi_Minh` | chưa khai báo, dùng mặc định | Múi giờ của `createdAt`, hạn giữ ghế và phép so giờ chiếu. **Phải trùng với Showtime** |
-| `JWT_REQUIRED` | `false` | chưa khai báo, dùng mặc định | Công tắc xác thực cuối kỳ (D-18). Muốn bật trong Compose, nhóm trưởng cần thêm biến này vào `docker-compose.yml` |
-| `JWT_SECRET` | `(trống)` | `${JWT_SECRET:-}` | Khóa JWT HS256 **dùng chung cả nhóm** (>= 32 ký tự, UTF-8 thô). Để trống trong khung; điền ở máy mình, **không commit khóa thật** |
-| `INTERNAL_KEY` | `(trống)` | `${INTERNAL_KEY:-}` | Khóa nội bộ Booking → Notification (header `X-Internal-Key`); **không commit khóa thật** |
+| `APP_ENV` | `development` | `development` | `production`: mặc định bật JWT và **không khởi động** nếu `JWT_SECRET` < 32 byte hoặc thiếu `INTERNAL_KEY` |
+| `JWT_REQUIRED` | `false` | `true` | Công tắc xác thực cuối kỳ (D-18). Không khai báo thì `false`, riêng `APP_ENV=production` thì `true` |
+| `JWT_SECRET` | `(trống)` | `${JWT_SECRET:-}` | Khóa JWT HS256 **dùng chung cả nhóm** (>= 32 ký tự, UTF-8 thô). Để trống trong khung; điền ở máy mình (Docker: `services-py/.env`), **không commit khóa thật** |
+| `INTERNAL_KEY` | `(trống)` | `${INTERNAL_KEY:-}` | Khóa nội bộ: Booking gửi header `X-Internal-Key` sang User, Payment và Notification; **không commit khóa thật** |
+| `OTP_REQUIRED` | `false` | `true` | Thanh toán bắt buộc OTP qua email, cấm `payNow:true` (xem mục OTP cuối file) |
+| `OTP_DEBUG` | `false` | `false` | Trả mã `devOtp` trong phản hồi `/otp`, **chỉ để demo** |
+| `CORS_ORIGINS` | `*` | danh sách `http://localhost:8000,8080,8081` (+ `127.0.0.1`) | Origin được gọi từ trình duyệt; origin lạ không nhận header `Access-Control-Allow-Origin` |
 
 ### Thư viện đã khai báo trong `requirements.txt` (pin cố định)
 
@@ -171,7 +183,7 @@ Không thêm gói khác khi chưa cần; thêm bằng PR, **pin phiên bản**, 
 
 ### Xác thực cuối kỳ (kế hoạch v2.1, mục 5) — áp dụng cho service này
 
-Đã cài đặt, **tắt mặc định** bằng `JWT_REQUIRED=false` vì hiện User còn trả `demo-token-<username>`, Client/Admin chưa gửi header `Authorization`. Khi tắt, danh tính lấy từ body như baseline. Header `Authorization` luôn được chuyển tiếp nguyên vẹn sang Payment; `X-Internal-Key` được gửi sang Notification khi có `INTERNAL_KEY`.
+Đã cài đặt. Chạy local mặc định **tắt** (`JWT_REQUIRED=false`, danh tính lấy từ body như baseline); Docker Compose **bật** (`JWT_REQUIRED=true`): User cấp JWT HS256 thật khi có `JWT_SECRET`, Client gửi `Authorization: Bearer`, Admin đăng nhập có OTP 2FA. Header `Authorization` luôn được chuyển tiếp nguyên vẹn sang Payment; `X-Internal-Key` được gửi sang User, Payment và Notification khi có `INTERNAL_KEY`.
 
 Khi bật `JWT_REQUIRED=true` (thiếu/sai token → 401, thiếu quyền → 403):
 
@@ -181,6 +193,8 @@ Khi bật `JWT_REQUIRED=true` (thiếu/sai token → 401, thiếu quyền → 40
 | `GET /api/booking/{id}` | JWT; chỉ chủ đơn hoặc `ADMIN` | v2.1 §4.2 yêu cầu JWT; **đề xuất** thêm kiểm tra chủ đơn |
 | `GET /api/booking` | `ADMIN` xem tất cả; `USER` chỉ được gọi với `?username=<chính mình>` | v2.1 §4.2 ghi `ADMIN`; **đề xuất** nới cho `USER` vì trang "Vé của tôi" của Client dùng endpoint này |
 | `POST .../pay`, `POST .../cancel`, `PUT`/`DELETE /api/booking/{id}` | JWT; chủ đơn lấy từ `sub`; `ADMIN` thao tác được mọi đơn | **Đề xuất**, không có trong v2.1 (D-18b). Trang Admin đang hủy đơn hộ khách |
+| `GET /api/booking/{id}`, `POST .../pay`, `.../otp`, `.../vnpay` | Nhận thêm **payToken** (JWT `scope=sandbox_pay`, 15 phút, chỉ đúng đơn đó; có trong `GET /api/booking/{id}`) | Thanh toán khi quét QR trên điện thoại, không cần đăng nhập lại |
+| `GET /api/booking/orphans` | Chỉ `ADMIN` | Danh sách lệch tiền cho trang Admin (§15) |
 | `GET .../seats`, `.../availability`, `/health` | Công khai | **Đề xuất**: không chứa dữ liệu cá nhân, Client vẽ sơ đồ ghế bằng các endpoint này |
 
 Quy định JWT chung: **HS256**; khóa lấy từ biến môi trường `JWT_SECRET` (>= 32 ký tự, chuyển sang byte bằng **UTF-8 thô, không giải mã Base64**); claims `sub` (username), `userId`, `role` (`USER`/`ADMIN`), `iat`, `exp` (+2 giờ); gửi bằng `Authorization: Bearer <token>`; cho phép lệch giờ **60 giây**; thiếu/sai token → 401, đủ token nhưng thiếu quyền → 403; phải trả **204** cho `OPTIONS` (trình duyệt luôn gửi preflight khi có header `Authorization`). Khóa thật **không** được commit. Giữa kỳ các endpoint còn công khai — thời điểm bật xác thực do nhóm trưởng quyết (D-18).
@@ -201,12 +215,13 @@ curl http://localhost:5004/health                          # {"status":"success"
 python -m pytest -q                                        # test của service
 # Swagger UI: http://localhost:5004/docs
 
-# Docker (từ services-py/). Sau khi service chạy, nạp seed của Booking cùng các service khác
+# Docker (từ services-py/). Container tự tạo bảng + nạp 3 đơn mẫu khi khởi động (init_db --seed, §7)
+cp .env.example .env                                       # điền JWT_SECRET (>= 32 ký tự) và INTERNAL_KEY; KHÔNG commit
 docker compose up --build -d
-docker compose exec booking python -m app.db.init_db --seed
+curl http://localhost:5004/health/ready
 ```
 
-Test tích hợp liên service: bật đủ 6 service (Movie, User, Payment, Notification phải chạy lệnh seed/init của mình trước) rồi chạy từ thư mục gốc repo:
+Test tích hợp liên service: bật đủ 6 service (Docker tự seed/init; chạy local thì từng service phải chạy lệnh seed/init của mình trước) rồi chạy từ thư mục gốc repo:
 
 ```bash
 python tests/integration/run_tests.py                       # 54 kiểm tra luồng bình thường
@@ -221,13 +236,13 @@ python tests/integration/run_tests.py --expect-down payment # tắt Payment trư
 - [x] `/health`, `OPTIONS → 204`, CORS `*` đúng (D-07 xử lý trong phạm vi service).
 - [x] Schema SQLite idempotent, seed giữ nguyên id/giá trị; không có `DROP`.
 - [x] Không lộ trường nhạy cảm, lỗi SQL, stack trace.
-- [x] Test của service pass (263 test, DB tạm); `docker compose up --build` chạy cả 6 service và `/health` OK.
+- [x] Test của service pass (333 test, DB tạm); `docker compose up --build` chạy cả 6 service và `/health` OK.
 - [x] Chạy lại các nhóm [kịch bản lỗi] trong `INTEGRATION_FLOW.md` §2 với service đối tác tắt (503/`FAILED`/`SKIPPED`).
 - [x] Hai request đặt cùng ghế đồng thời: đúng một request thành công (20 request thật vào container: 1 thành công, 19 `SEAT_TAKEN`).
 - [x] Cập nhật README này và `docs/MIGRATION_TRACKER.md`; không commit `.env`, `*.db`, `__pycache__/`.
 - [ ] PR vào `develop`, có 1 người khác duyệt (không tự merge).
 
-Đã kiểm tra với cả 6 service Python chạy thật, trên uvicorn local và trên container Docker: `tests/integration/run_tests.py` đạt 54/54, 5 kịch bản `--expect-down` đạt hết. Chưa kiểm tra: JWT từ đầu đến cuối (User chưa cấp JWT thật, chỉ test bằng token tự ký) và giao diện Client/Admin trên trình duyệt.
+Đã kiểm tra với cả 6 service Python chạy thật, trên uvicorn local và trên container Docker: `tests/integration/run_tests.py` đạt 54/54, 5 kịch bản `--expect-down` đạt hết. JWT từ đầu đến cuối đã kiểm tra trên Docker (12/2026): đăng nhập User lấy JWT thật, Booking trả 200 cho đúng chủ đơn, 401 khi thiếu token, 403 khi xem đơn của người khác. Chưa có test tự động cho giao diện Client/Admin trên trình duyệt.
 
 ## 13. File nặng — người dùng tự bổ sung / giữ nguyên
 
@@ -273,4 +288,19 @@ Mọi path, method, tên trường, mã HTTP và mã lỗi giữ nguyên. Các �
 
 
 ## OTP thanh toán
-`POST /api/booking/{id}/otp` `{username}`: Booking lấy email của chủ đơn (User) → nhờ **Payment** sinh OTP → nhờ **Notification** gửi email → trả `{maskedEmail, expiresInSeconds, delivery}`. `POST /api/booking/{id}/pay` nhận thêm `otp`. `OTP_REQUIRED=true` bắt buộc OTP và cấm `payNow:true`. `OTP_DEBUG=true` trả mã `devOtp` trong phản hồi **chỉ để demo**, phải tắt khi chạy thật. Nhập sai OTP không hủy đơn (vẫn `PENDING`). Test: `tests/test_otp.py`.
+`POST /api/booking/{id}/otp` `{username}`: Booking lấy email của chủ đơn (User) → nhờ **Payment** sinh OTP → nhờ **Notification** gửi email → trả `{maskedEmail, expiresInSeconds, delivery}`. `POST /api/booking/{id}/pay` nhận thêm `otp`. `OTP_REQUIRED=true` bắt buộc OTP và cấm `payNow:true`. `OTP_DEBUG=true` trả mã `devOtp` trong phản hồi **chỉ để demo**, phải tắt khi chạy thật. Nhập sai OTP không hủy đơn (vẫn `PENDING`). Chưa cấu hình SMTP thì email chạy giả lập, mã OTP nằm trong log: `docker logs soa-notification 2>&1 | findstr OTP`. Test: `tests/test_otp.py`.
+
+## 15. Bổ sung đợt 06–07/12/2026 (độ tin cậy, vận hành)
+
+- **`Idempotency-Key`** (header tùy chọn của `POST /api/booking`, 1–64 ký tự `A-Z a-z 0-9 . _ : -`): gửi lại cùng khóa và cùng nội dung (`username`, `movieId`, `showtimeId`, `seats`, `payNow`) → trả lại đúng phản hồi 201 lần đầu kèm header `Idempotency-Replayed: true`, không tạo đơn mới; cùng khóa khác nội dung → 409 `IDEMPOTENCY_KEY_REUSED`. Chỉ lưu phản hồi 201 (bảng `booking_idempotency_keys`, tạo khi dùng lần đầu). Client tự gửi khóa này.
+- **`POST /api/booking/{id}/vnpay`** `{username}`: Booking lấy số tiền và hạn giữ ghế từ DB rồi nhờ Payment tạo link VNPAY Sandbox → 201 `{paymentUrl, txnRef}`; link hết hạn trước hạn giữ ghế. Chưa cấu hình VNPAY → 503 `VNPAY_NOT_CONFIGURED`. Client gọi endpoint này, không gọi thẳng Payment.
+- **Lệch tiền (`ORPHAN_PAYMENT`)**: đơn `CANCELLED` nhưng Payment có giao dịch `PAID` → ghi bảng `orphan_payments` (trạng thái `OPEN`) và log `ORPHAN_PAYMENT`. `GET /api/booking/orphans` (ẩn khỏi Swagger) trả danh sách cho trang Admin. `tools/find_payment_mismatch.py` quét lệch tiền qua HTTP, chỉ đọc.
+- **Gọi service khác** (`services/upstream.py`):
+  - GET thử lại 1 lần (backoff + jitter) khi lỗi kết nối hoặc 5xx; **POST không thử lại** để không trừ tiền hai lần.
+  - Circuit breaker theo từng service: 5 lỗi trong 30 giây → ngắt 15 giây, trong lúc ngắt trả 503 ngay.
+  - Bulkhead: tối đa 20 lời gọi đồng thời tới mỗi service.
+  - Keep-alive **4 giây**, ngắn hơn 5 giây Uvicorn tự đóng kết nối rảnh. Giữ lâu hơn thì có lúc Booking gửi đúng lúc server vừa đóng kết nối và `POST /api/payment` báo lỗi kết nối giả (tái hiện: 3/22 lần với 15 giây, 0/22 với 4 giây). Test chặn: `test_upstream_keepalive_expires_before_uvicorn_closes_idle_connections`.
+  - Khi đặt vé, User, Movie, Showtime được kiểm tra **song song**; lỗi vẫn báo theo thứ tự User → Movie → Showtime.
+- **Sơ đồ ghế** (`/seats`, `/availability`) không chạy vòng hết hạn đồng bộ nữa: lọc đơn `PENDING` còn hạn ngay trong SQL. Đặt vé vẫn đối soát rồi kiểm tra trên mọi đơn chưa hủy nên không bán trùng ghế; chỉ khi Payment sập, ghế của đơn hết hạn chưa đối soát được có thể hiện trống nhưng đặt vào sẽ nhận 409 `SEAT_TAKEN`.
+- **Vận hành**: `/health/live` (tiến trình còn sống), `/health/ready` (ping DB, dùng cho `HEALTHCHECK` của Dockerfile), `/metrics` (Prometheus: `seat_hold_expired_total`, `orphan_payment_total`). `X-Request-ID` nhận từ phía gọi (không có thì tự sinh) và chuyển tiếp sang service khác; log truy cập JSON một dòng, **không** ghi body/query/header.
+- **Email xác nhận** gửi kèm phim, rạp, phòng, giờ chiếu, ghế, tổng tiền, phương thức và mã giao dịch.
