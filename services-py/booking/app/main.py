@@ -15,6 +15,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api.deps import get_upstream, upstream
+from app.api.openapi_docs import DESCRIPTION, TAGS, install_openapi
 from app.api.router import api_router
 from app.controllers import handle_booking_error
 from app.core import config
@@ -55,7 +56,10 @@ async def lifespan(_: FastAPI):
     await upstream.aclose()
 
 
-app = FastAPI(title="Booking Service", version="1.0.0", lifespan=lifespan)
+app = FastAPI(
+    title="Booking Service", version="1.0.0", description=DESCRIPTION, openapi_tags=TAGS, lifespan=lifespan
+)
+install_openapi(app)
 register_http_handling(app, api_router)
 app.add_exception_handler(BookingError, handle_booking_error)
 app.add_middleware(RequestIdMiddleware, service=config.SERVICE_NAME)  # X-Request-ID + nhật ký truy cập
