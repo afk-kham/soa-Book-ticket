@@ -11,11 +11,12 @@ from app.core import config
 from app.core.request_id import request_id_var
 from app.entities import Showtime
 from app.repositories import (
+    UNKNOWN_MOVIE_DURATION_MINUTES,
+    ShowtimeConflictError,
     create_showtime,
     delete_showtime,
     get_scheduled_days,
     get_showtime,
-    list_movie_ids,
     list_showtimes,
     schedule_transaction,
     update_showtime,
@@ -106,14 +107,22 @@ async def _assert_movie_exists(movie_id: int) -> None:
 
 
 async def create(data: dict[str, object]) -> Showtime:
-    await _assert_movie_exists(int(data["movie_id"]))
-    return create_showtime(
-        movie_id=int(data["movie_id"]),
-        cinema=str(data["cinema"]),
-        room=str(data["room"]),
-        showtime=str(data["time"]),
-        price=int(data["price"]),
-    )
+    movie_id = int(data["movie_id"])
+    await _assert_movie_exists(movie_id)
+    durations = await _movie_durations_for_mutation(movie_id)
+    try:
+        return create_showtime(
+            movie_id=movie_id,
+            cinema=str(data["cinema"]),
+            room=str(data["room"]),
+            showtime=str(data["time"]),
+            price=int(data["price"]),
+            durations=durations,
+        )
+    except ShowtimeConflictError as error:
+        raise ShowtimeServiceError(
+            409, "SHOWTIME_CONFLICT", f"Phòng đã có suất chiếu ID = {error.showtime_id}"
+        ) from error
 
 
 async def update(showtime_id: int, changes: dict[str, object]) -> Showtime:
@@ -122,7 +131,17 @@ async def update(showtime_id: int, changes: dict[str, object]) -> Showtime:
         raise _not_found(showtime_id)
     if "movie_id" in changes:
         await _assert_movie_exists(int(changes["movie_id"]))
-    updated = update_showtime(showtime_id, changes)
+    durations = None
+    if {"movie_id", "cinema", "room", "time"} & changes.keys():
+        durations = await _movie_durations_for_mutation(
+            int(changes.get("movie_id", current.movie_id))
+        )
+    try:
+        updated = update_showtime(showtime_id, changes, durations=durations)
+    except ShowtimeConflictError as error:
+        raise ShowtimeServiceError(
+            409, "SHOWTIME_CONFLICT", f"Phòng đã có suất chiếu ID = {error.showtime_id}"
+        ) from error
     if updated is None:
         raise _not_found(showtime_id)
     return updated
@@ -154,24 +173,27 @@ def _local_now() -> datetime:
     return datetime.now(configured_timezone)
 
 
-def _movie_ids_from_response(data: object) -> list[int]:
+def _movies_from_response(data: object) -> list[tuple[int, int]]:
     if not isinstance(data, dict) or data.get("status") != "success":
         return []
     movies = data.get("data")
     if not isinstance(movies, list):
         return []
-    movie_ids = {
-        movie["id"]
+    durations = {
+        movie["id"]: movie["duration"]
         for movie in movies
         if isinstance(movie, dict)
         and isinstance(movie.get("id"), int)
         and not isinstance(movie.get("id"), bool)
         and movie["id"] > 0
+        and isinstance(movie.get("duration"), int)
+        and not isinstance(movie.get("duration"), bool)
+        and movie["duration"] > 0
     }
-    return sorted(movie_ids)
+    return sorted(durations.items())
 
 
-async def _schedule_movie_ids() -> list[int]:
+async def _schedule_movies() -> list[tuple[int, int]]:
     url = f"{config.MOVIE_SERVICE_URL.rstrip('/')}/api/movies"
     try:
         if httpx.AsyncClient is not _REAL_ASYNC_CLIENT:
@@ -182,9 +204,9 @@ async def _schedule_movie_ids() -> list[int]:
                 url, headers=_trace_headers(), timeout=config.UPSTREAM_TIMEOUT_SECONDS
             )
         if response.status_code == 200:
-            movie_ids = _movie_ids_from_response(response.json())
-            if movie_ids:
-                return movie_ids
+            movies = _movies_from_response(response.json())
+            if movies:
+                return movies
         else:
             logger.warning(
                 "Movie Service trả HTTP %s khi lấy danh sách phim",
@@ -192,16 +214,33 @@ async def _schedule_movie_ids() -> list[int]:
             )
     except (httpx.RequestError, ValueError) as exc:
         logger.warning("Không lấy được danh sách phim để xếp lịch: %s", exc)
-    return list_movie_ids()
+    # Không thể xếp phòng an toàn nếu Movie Service không cung cấp thời lượng.
+    return []
+
+
+async def _movie_durations_for_mutation(movie_id: int) -> dict[int, int]:
+    movies = await _schedule_movies()
+    if not movies:
+        raise ShowtimeServiceError(
+            503, "MOVIE_SERVICE_UNAVAILABLE", "Không lấy được thời lượng phim từ Movie Service"
+        )
+    durations = dict(movies)
+    if movie_id not in durations:
+        raise ShowtimeServiceError(
+            400, "MOVIE_NOT_FOUND", f"Không tồn tại phim có movieId = {movie_id}"
+        )
+    return durations
 
 
 def _schedule_rows(
-    day: datetime, movie_ids: list[int]
+    day: datetime, movies: list[tuple[int, int]],
+    occupied: list[tuple[str, str, datetime, datetime]] | None = None,
 ) -> list[tuple[int, str, str, str, int]]:
     rows: list[tuple[int, str, str, str, int]] = []
     weekend = day.weekday() >= 5
-    for movie_index, movie_id in enumerate(movie_ids):
-        for cinema_index, cinema in enumerate(_CINEMAS):
+    for cinema_index, cinema in enumerate(_CINEMAS):
+        candidates: list[tuple[datetime, int, int, int]] = []
+        for movie_index, (movie_id, duration) in enumerate(movies):
             slot_indexes = (
                 (movie_index + cinema_index) % len(_SCHEDULE_SLOTS),
                 (movie_index + cinema_index + 3) % len(_SCHEDULE_SLOTS),
@@ -209,23 +248,44 @@ def _schedule_rows(
             for slot_index in slot_indexes:
                 slot = _SCHEDULE_SLOTS[slot_index]
                 hour, minute = map(int, slot.split(":"))
-                price = 75_000
-                if hour < 12:
-                    price -= 10_000
-                if hour >= 17:
-                    price += 10_000
-                if weekend:
-                    price += 15_000
                 showtime = datetime.combine(day.date(), time(hour, minute))
-                rows.append(
-                    (
-                        movie_id,
-                        cinema,
-                        f"P{movie_index % 8 + 1}",
-                        showtime.strftime("%Y-%m-%d %H:%M:%S"),
-                        price,
+                candidates.append((showtime, movie_index, movie_id, duration))
+        room_available = [datetime.combine(day.date(), time.min)] * 8
+        for showtime, _, movie_id, duration in sorted(candidates):
+            ends_at = showtime + timedelta(minutes=duration)
+            room_index = next(
+                (
+                    index for index, available in enumerate(room_available)
+                    if available <= showtime
+                    and not any(
+                        other_cinema == cinema and other_room == f"P{index + 1}"
+                        and other_start < ends_at and showtime < other_end
+                        for other_cinema, other_room, other_start, other_end in (occupied or ())
                     )
+                ),
+                None,
+            )
+            if room_index is None:
+                logger.warning("Không còn phòng trống tại %s lúc %s", cinema, showtime)
+                continue
+            hour = showtime.hour
+            price = 75_000
+            if hour < 12:
+                price -= 10_000
+            if hour >= 17:
+                price += 10_000
+            if weekend:
+                price += 15_000
+            rows.append(
+                (
+                    movie_id,
+                    cinema,
+                    f"P{room_index + 1}",
+                    showtime.strftime("%Y-%m-%d %H:%M:%S"),
+                    price,
                 )
+            )
+            room_available[room_index] = ends_at
     return rows
 
 
@@ -246,21 +306,32 @@ async def ensure_schedule() -> None:
     if not missing_days:
         return
 
-    movie_ids = await _schedule_movie_ids()
-    if not movie_ids:
+    movies = await _schedule_movies()
+    if not movies:
         return
-    rows_by_day = {
-        day.strftime("%Y-%m-%d"): _schedule_rows(day, movie_ids)
-        for day in missing_days
-    }
+    durations = dict(movies)
     with schedule_transaction() as transaction:
         scheduled_days = transaction.get_scheduled_days(start, end)
-        rows = [
-            row
-            for day, day_rows in rows_by_day.items()
-            if day not in scheduled_days
-            for row in day_rows
-        ]
+        occupied = []
+        for existing in transaction.list_showtimes():
+            begins_at = datetime.fromisoformat(existing.time)
+            minutes = durations.get(existing.movie_id, UNKNOWN_MOVIE_DURATION_MINUTES)
+            occupied.append((
+                existing.cinema, existing.room, begins_at,
+                begins_at + timedelta(minutes=minutes),
+            ))
+        rows = []
+        for day in missing_days:
+            if day.strftime("%Y-%m-%d") in scheduled_days:
+                continue
+            day_rows = _schedule_rows(day, movies, occupied)
+            rows.extend(day_rows)
+            for movie_id, cinema, room, showtime, _ in day_rows:
+                begins_at = datetime.fromisoformat(showtime)
+                occupied.append((
+                    cinema, room, begins_at,
+                    begins_at + timedelta(minutes=durations[movie_id]),
+                ))
         transaction.insert_showtimes(rows)
 
 

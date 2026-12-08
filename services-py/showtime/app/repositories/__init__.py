@@ -3,7 +3,7 @@
 import sqlite3
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from app.db.connection import get_connection
 from app.entities import Showtime
@@ -26,6 +26,14 @@ _UPDATE_COLUMNS = {
     "time": "time",
     "price": "price",
 }
+UNKNOWN_MOVIE_DURATION_MINUTES = 300
+# Dự phòng năm giờ khi phim cũ không còn thời lượng trong Movie Service.
+
+
+class ShowtimeConflictError(Exception):
+    def __init__(self, showtime_id: int) -> None:
+        self.showtime_id = showtime_id
+        super().__init__(f"Showtime {showtime_id} occupies the room")
 
 
 def _ensure_schema(connection: sqlite3.Connection) -> None:
@@ -45,11 +53,39 @@ def _to_entity(row: sqlite3.Row | None) -> Showtime | None:
     )
 
 
+def _assert_room_available(
+    connection: sqlite3.Connection,
+    movie_id: int,
+    cinema: str,
+    room: str,
+    showtime: str,
+    durations: Mapping[int, int],
+    exclude_id: int | None = None,
+) -> None:
+    start = datetime.fromisoformat(showtime)
+    end = start + timedelta(minutes=durations[movie_id])
+    rows = connection.execute(
+        "SELECT id, movie_id, time FROM showtimes "
+        "WHERE cinema = ? AND room = ? AND time < ? AND id != ?",
+        (cinema, room, end.strftime("%Y-%m-%d %H:%M:%S"), exclude_id or -1),
+    ).fetchall()
+    for row in rows:
+        occupied_until = datetime.fromisoformat(row["time"]) + timedelta(
+            minutes=durations.get(row["movie_id"], UNKNOWN_MOVIE_DURATION_MINUTES)
+        )
+        if occupied_until > start:
+            raise ShowtimeConflictError(row["id"])
+
+
 def create_showtime(
-    movie_id: int, cinema: str, room: str, showtime: str, price: int
+    movie_id: int, cinema: str, room: str, showtime: str, price: int,
+    *, durations: Mapping[int, int] | None = None,
 ) -> Showtime:
     with get_connection() as connection:
         _ensure_schema(connection)
+        if durations is not None:
+            connection.execute("BEGIN IMMEDIATE")
+            _assert_room_available(connection, movie_id, cinema, room, showtime, durations)
         cursor = connection.execute(
             "INSERT INTO showtimes (movie_id, cinema, room, time, price) "
             "VALUES (?, ?, ?, ?, ?)",
@@ -100,12 +136,29 @@ def list_showtimes(
     return [entity for row in rows if (entity := _to_entity(row)) is not None]
 
 
-def update_showtime(showtime_id: int, changes: Mapping[str, object]) -> Showtime | None:
+def update_showtime(
+    showtime_id: int, changes: Mapping[str, object],
+    *, durations: Mapping[int, int] | None = None,
+) -> Showtime | None:
     columns = [(key, _UPDATE_COLUMNS[key]) for key in changes]
     assignments = ", ".join(f"{column} = ?" for _, column in columns)
     values = [changes[key] for key, _ in columns]
     with get_connection() as connection:
         _ensure_schema(connection)
+        if durations is not None:
+            connection.execute("BEGIN IMMEDIATE")
+            current = connection.execute(
+                "SELECT id, movie_id, cinema, room, time, price FROM showtimes WHERE id = ?",
+                (showtime_id,),
+            ).fetchone()
+            if current is None:
+                return None
+            candidate = {key: changes.get(key, current[key]) for key in _UPDATE_COLUMNS}
+            if any(candidate[key] != current[key] for key in ("movie_id", "cinema", "room", "time")):
+                _assert_room_available(
+                    connection, candidate["movie_id"], candidate["cinema"],
+                    candidate["room"], candidate["time"], durations, showtime_id,
+                )
         connection.execute(
             f"UPDATE showtimes SET {assignments} WHERE id = ?",
             (*values, showtime_id),
@@ -165,6 +218,12 @@ class ScheduleTransaction:
             ),
         ).fetchall()
         return {row["show_date"] for row in rows if row["show_date"] is not None}
+
+    def list_showtimes(self) -> list[Showtime]:
+        rows = self._connection.execute(
+            "SELECT id, movie_id, cinema, room, time, price FROM showtimes"
+        ).fetchall()
+        return [entity for row in rows if (entity := _to_entity(row)) is not None]
 
     def insert_showtimes(
         self, rows: Sequence[tuple[int, str, str, str, int]]

@@ -1,4 +1,5 @@
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -9,7 +10,7 @@ from app import services
 from app.core import config
 from app.db import connection
 from app.main import app
-from app.repositories import create_showtime, list_showtimes
+from app.repositories import ShowtimeConflictError, create_showtime, list_showtimes
 
 
 @pytest.fixture
@@ -17,6 +18,11 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(connection, "DB_PATH", str(tmp_path / "showtime.db"))
     monkeypatch.setattr(config, "VALIDATE_MOVIE", False)
     monkeypatch.setattr(config, "AUTO_SCHEDULE_DAYS", 0)
+
+    async def durations(_movie_id):
+        return {movie_id: 120 for movie_id in range(1, 101)}
+
+    monkeypatch.setattr(services, "_movie_durations_for_mutation", durations)
     with TestClient(app) as test_client:
         yield test_client
 
@@ -162,15 +168,83 @@ def test_update_delete_and_read_single_showtime(client):
     assert client.get(f"/api/showtimes/{created['id']}").status_code == 404
 
 
+def test_manual_create_rejects_overlap_but_allows_adjacent_or_other_room(client):
+    first = client.post("/api/showtimes", json=valid_payload())
+    conflict = client.post(
+        "/api/showtimes", json={**valid_payload(), "time": "2030-01-02 11:29:00"}
+    )
+    adjacent = client.post(
+        "/api/showtimes", json={**valid_payload(), "time": "2030-01-02 11:30:00"}
+    )
+    other_room = client.post(
+        "/api/showtimes", json={**valid_payload(), "room": "P2"}
+    )
+
+    assert first.status_code == 201
+    assert conflict.status_code == 409
+    assert conflict.json()["code"] == "SHOWTIME_CONFLICT"
+    assert adjacent.status_code == 201
+    assert other_room.status_code == 201
+    assert len(list_showtimes()) == 3
+
+
+def test_manual_update_rejects_overlap_without_changing_existing_row(client):
+    first = client.post("/api/showtimes", json=valid_payload()).json()["data"]
+    second = client.post(
+        "/api/showtimes", json={**valid_payload(), "room": "P2"}
+    ).json()["data"]
+
+    conflict = client.put(f"/api/showtimes/{second['id']}", json={"room": "P1"})
+    unchanged = client.get(f"/api/showtimes/{second['id']}").json()["data"]
+    price = client.put(f"/api/showtimes/{first['id']}", json={"price": 80000})
+
+    assert conflict.status_code == 409
+    assert conflict.json()["code"] == "SHOWTIME_CONFLICT"
+    assert unchanged["room"] == "P2"
+    assert price.status_code == 200
+
+
+def test_manual_update_checks_new_movie_duration(client, monkeypatch):
+    async def durations(_movie_id):
+        return {2: 120, 3: 120, 4: 180}
+
+    monkeypatch.setattr(services, "_movie_durations_for_mutation", durations)
+    first = client.post("/api/showtimes", json=valid_payload()).json()["data"]
+    client.post(
+        "/api/showtimes",
+        json={**valid_payload(), "movieId": 3, "time": "2030-01-02 12:00:00"},
+    )
+
+    response = client.put(f"/api/showtimes/{first['id']}", json={"movieId": 4})
+
+    assert response.status_code == 409
+    assert client.get(f"/api/showtimes/{first['id']}").json()["data"]["movieId"] == 2
+
+
+def test_concurrent_manual_creates_cannot_take_same_room(client):
+    def insert():
+        try:
+            return create_showtime(2, "CGV", "P1", "2030-01-02 09:30:00", 75000,
+                                   durations={2: 120})
+        except ShowtimeConflictError as error:
+            return error
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        outcomes = list(executor.map(lambda _: insert(), range(2)))
+
+    assert sum(not isinstance(result, ShowtimeConflictError) for result in outcomes) == 1
+    assert len(list_showtimes()) == 1
+
+
 def test_list_filters_and_sorts_by_time_then_id(client):
-    for showtime, movie_id in (
-        ("2030-01-03 09:30:00", 3),
-        ("2030-01-02 09:30:00", 2),
-        ("2030-01-02 09:30:00", 2),
+    for showtime, movie_id, room in (
+        ("2030-01-03 09:30:00", 3, "P1"),
+        ("2030-01-02 09:30:00", 2, "P1"),
+        ("2030-01-02 09:30:00", 2, "P2"),
     ):
         client.post(
             "/api/showtimes",
-            json={**valid_payload(), "movieId": movie_id, "time": showtime},
+            json={**valid_payload(), "movieId": movie_id, "time": showtime, "room": room},
         )
 
     response = client.get("/api/showtimes?movie_id=2")
@@ -189,7 +263,7 @@ def test_auto_schedule_fills_only_missing_days_once(client, monkeypatch):
     today = datetime(2030, 1, 5, tzinfo=timezone(timedelta(hours=7)))
     monkeypatch.setattr(config, "AUTO_SCHEDULE_DAYS", 2)
     monkeypatch.setattr(services, "_local_now", lambda: today)
-    monkeypatch.setattr(services, "_schedule_movie_ids", lambda: async_ids([7]))
+    monkeypatch.setattr(services, "_schedule_movies", lambda: async_movies([(7, 94)]))
     create_showtime(99, "Manual", "R1", "2030-01-05 10:00:00", 50)
 
     async def concurrent_schedule_requests():
@@ -211,8 +285,102 @@ def test_auto_schedule_fills_only_missing_days_once(client, monkeypatch):
     }
 
 
-async def async_ids(movie_ids):
-    return movie_ids
+async def async_movies(movies):
+    return movies
+
+
+def test_movie_durations_are_read_from_movie_service(monkeypatch):
+    real_async_client = httpx.AsyncClient
+
+    def handler(request):
+        return httpx.Response(
+            200,
+            json={"status": "success", "data": [{"id": 2, "duration": 181}]},
+            request=request,
+        )
+
+    monkeypatch.setattr(
+        services.httpx, "AsyncClient",
+        lambda *, timeout: real_async_client(
+            transport=httpx.MockTransport(handler), timeout=timeout
+        ),
+    )
+
+    assert asyncio.run(services._movie_durations_for_mutation(2)) == {2: 181}
+
+
+def test_manual_api_uses_actual_movie_duration(tmp_path, monkeypatch):
+    monkeypatch.setattr(connection, "DB_PATH", str(tmp_path / "showtime.db"))
+    monkeypatch.setattr(config, "AUTO_SCHEDULE_DAYS", 0)
+    monkeypatch.setattr(config, "VALIDATE_MOVIE", True)
+    monkeypatch.setattr(config, "JWT_REQUIRED", False)
+    real_async_client = httpx.AsyncClient
+
+    def handler(request):
+        if request.url.path == "/api/movies":
+            data = [{"id": 2, "duration": 181}, {"id": 3, "duration": 120}]
+        else:
+            data = {"id": int(request.url.path.rsplit("/", 1)[-1]), "duration": 181}
+        return httpx.Response(200, json={"status": "success", "data": data})
+
+    monkeypatch.setattr(
+        services.httpx, "AsyncClient",
+        lambda *, timeout: real_async_client(
+            transport=httpx.MockTransport(handler), timeout=timeout
+        ),
+    )
+    with TestClient(app) as test_client:
+        first = test_client.post("/api/showtimes", json=valid_payload())
+        conflict = test_client.post(
+            "/api/showtimes",
+            json={**valid_payload(), "movieId": 3, "time": "2030-01-02 12:30:00"},
+        )
+        adjacent = test_client.post(
+            "/api/showtimes",
+            json={**valid_payload(), "movieId": 3, "time": "2030-01-02 12:31:00"},
+        )
+
+    assert first.status_code == 201
+    assert conflict.status_code == 409
+    assert adjacent.status_code == 201
+
+
+def test_auto_schedule_uses_duration_to_avoid_room_overlaps():
+    durations = [181, 148, 132, 131, 105, 166, 94, 134, 138, 94, 180, 113, 140, 102, 115]
+    movies = list(enumerate(durations, start=1))
+    rows = services._schedule_rows(datetime(2030, 1, 6), movies)
+
+    assert len(rows) == 90
+    assert all(room in {f"P{number}" for number in range(1, 9)} for _, _, room, _, _ in rows)
+    for index, (movie_id, cinema, room, start, _) in enumerate(rows):
+        start_time = datetime.fromisoformat(start)
+        end_time = start_time + timedelta(minutes=durations[movie_id - 1])
+        for other_id, other_cinema, other_room, other_start, _ in rows[index + 1 :]:
+            if (cinema, room) != (other_cinema, other_room):
+                continue
+            other_start_time = datetime.fromisoformat(other_start)
+            other_end_time = other_start_time + timedelta(minutes=durations[other_id - 1])
+            assert end_time <= other_start_time or other_end_time <= start_time
+
+
+def test_auto_schedule_checks_existing_showtime_across_day_boundary(client, monkeypatch):
+    today = datetime(2030, 1, 6, tzinfo=timezone(timedelta(hours=7)))
+    monkeypatch.setattr(config, "AUTO_SCHEDULE_DAYS", 1)
+    monkeypatch.setattr(services, "_local_now", lambda: today)
+    monkeypatch.setattr(services, "_schedule_movies", lambda: async_movies([(7, 700)]))
+    create_showtime(7, "CGV Vincom Đồng Khởi", "P1", "2030-01-05 22:45:00", 75000)
+
+    response = client.get("/api/showtimes")
+
+    assert response.status_code == 200
+    new_rows = [row for row in response.json()["data"] if row["time"].startswith("2030-01-06")]
+    assert len(new_rows) == 6
+    assert not any(
+        row["cinema"] == "CGV Vincom Đồng Khởi"
+        and row["room"] == "P1"
+        and row["time"] == "2030-01-06 09:30:00"
+        for row in new_rows
+    )
 
 
 def test_options_is_no_content_and_errors_are_enveloped(client):

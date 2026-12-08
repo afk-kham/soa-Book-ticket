@@ -5,6 +5,7 @@ import jwt
 import pytest
 from fastapi.testclient import TestClient
 
+from app import services
 from app.core import config
 from app.db import connection
 from app.main import app
@@ -16,6 +17,11 @@ SECRET = "s" * 32
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(connection, "DB_PATH", str(tmp_path / "showtime.db"))
     monkeypatch.setattr(config, "AUTO_SCHEDULE_DAYS", 0)
+
+    async def durations(_movie_id):
+        return {1: 120}
+
+    monkeypatch.setattr(services, "_movie_durations_for_mutation", durations)
     return TestClient(app)
 
 
